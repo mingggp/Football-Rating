@@ -767,6 +767,13 @@ window.addEventListener('fb-ready', () => {
       if (local.sj !== lastSent.sj) d.stats = state.stats;
     }
     const changed = canon(d) !== canon(state);
+    // update the existing player objects in place, so sliders / drawer / editors that hold a player keep editing the live data
+    const live = new Map(state.players.map(p => [p.id, p]));
+    d.players = d.players.map(np => {
+      const op = live.get(np.id); if (!op || op === np) return np;
+      for (const k of Object.keys(op)) if (!(k in np)) delete op[k];
+      return Object.assign(op, np);
+    });
     state = d; lastSent = remoteSnap; remoteSeen = true; saveLocal();
     const merged = mergeRoster();
     if (oldFormat) rewriteRemote(legacy);
