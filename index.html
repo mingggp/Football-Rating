@@ -397,7 +397,19 @@ textarea:focus{border-color:var(--acc2)}
 .modal{position:fixed;inset:0;z-index:80;background:var(--scrim);backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px;animation:fade .2s}
 .modal[hidden]{display:none}
 @keyframes fade{from{opacity:0}}
-.modal-box{width:min(420px,100%);background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--sh);animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+.modal-box{width:min(420px,100%);background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--sh);animation:pop .3s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 40px);overflow:auto}
+.modal-box.wide{width:min(660px,100%)}
+.pe{display:grid;grid-template-columns:250px 1fr;gap:22px;align-items:start;margin-top:6px}
+.pe-prev{cursor:grab;touch-action:none;user-select:none;border-radius:14px;padding:10px;background:radial-gradient(circle at 50% 40%,#1d2433,#07090f);}
+.pe-prev:active{cursor:grabbing}
+.pe-prev svg{width:100%;display:block;filter:drop-shadow(0 10px 20px rgba(0,0,0,.45))}
+.pe-ctrl{--tc:var(--acc);display:flex;flex-direction:column;gap:10px}
+.pe-ctrl .form-row label{display:flex;justify-content:space-between}
+.pe-msg{font-size:12px;color:var(--tx2);min-height:18px;line-height:1.5}
+.pe-bar{height:4px;background:var(--s4);border-radius:4px;overflow:hidden;display:none}
+.pe-bar.on{display:block}.pe-bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.photo-tools{border-top:1px solid var(--line);padding-top:14px;margin-top:2px}
+@media (max-width:560px){.pe{grid-template-columns:1fr}.pe-prev{max-width:230px;margin:auto}}
 @keyframes pop{from{opacity:0;transform:scale(.95) translateY(10px)}}
 .modal-box h3{margin:0 0 4px;font-size:17px}
 .modal-box p{margin:0 0 14px;font-size:12.5px}
@@ -535,6 +547,8 @@ function normalize(d) {
     return { ...p, id: p.id || uid(), name: String(p.name || 'ไม่มีชื่อ'), pos, rating: r == null ? null : clamp(r, 0, 10),
              attending: p.attending !== false, note: String(p.note || ''),
              image: typeof p.image === 'string' && p.image.startsWith('data:image/') ? p.image : null,
+             imageOrig: typeof p.imageOrig === 'string' && p.imageOrig.startsWith('data:image/') ? p.imageOrig : null,
+             cutout: !!p.cutout, photo: cleanPhoto(p.photo),
              cardStyle: CARD_STYLES[p.cardStyle] ? p.cardStyle : 'auto', stats: st };
   });
   return { v: 2, rosterMerged: !!d.rosterMerged, stats, players };
@@ -557,6 +571,20 @@ const CARD_STYLES = {
 const autoStyle = r => r == null ? 'unrated' : r >= 9 ? 'icon' : r >= 8 ? 'rare' : r >= 7 ? 'gold' : r >= 5.5 ? 'silver' : 'bronze';
 const styleOf = p => p.cardStyle && p.cardStyle !== 'auto' && CARD_STYLES[p.cardStyle] ? p.cardStyle : autoStyle(p.rating);
 const SHAPE = 'M40 0 L320 0 L360 40 L360 440 Q360 462 340 472 L190 516 Q180 519 170 516 L20 472 Q0 462 0 440 L0 40 Z';
+/* photo framing on the card: image is cover-fit into FRAME, then zoomed (z) around the frame centre and shifted (dx, dy) */
+const FRAME = { x:96, y:18, w:260, h:272, cx:226, cy:154 };
+const DEFAULT_PHOTO = { z:1.12, dx:0, dy:5.3 };           // a touch more zoom than plain cover-fit, anchored a bit above centre
+const FACE_TARGET = { x:226, y:126, fw:88 };               // where the face centre lands + how wide the face is (card units)
+function cleanPhoto(ph) {
+  if (!ph || typeof ph !== 'object') return null;
+  const z = num(ph.z); if (z == null) return null;
+  const o = { z: clamp(z, .3, 5), dx: num(ph.dx) ?? 0, dy: num(ph.dy) ?? 0 };
+  if (num(ph.fx) != null) { o.fx = clamp(num(ph.fx), 0, 1); o.fy = clamp(num(ph.fy) ?? .4, 0, 1); }
+  if (ph.auto) o.auto = true;
+  return o;
+}
+const photoOf = p => p.photo || DEFAULT_PHOTO;
+const photoTransform = ph => `translate(${(FRAME.cx + ph.dx).toFixed(2)} ${(FRAME.cy + ph.dy).toFixed(2)}) scale(${(+ph.z).toFixed(4)}) translate(${-FRAME.cx} ${-FRAME.cy})`;
 
 /* ================= STATE ================= */
 let state = load() || fresh();
@@ -574,7 +602,7 @@ function mono(name) {
   return w.length ? f(w[0]) + (w[1] ? f(w[1]) : '') : '?';
 }
 const avatar = (p, size = '') => p.image
-  ? `<div class="av img ${size}" style="background-image:url('${p.image}')"></div>`
+  ? `<div class="av img ${size}" style="background-image:url('${p.image}');${p.photo?.fx != null ? `background-position:${(p.photo.fx * 100).toFixed(0)}% ${(p.photo.fy * 100).toFixed(0)}%;` : ''}"></div>`
   : `<div class="av ${size}" style="--h:${hue(p.name)}">${esc(mono(p.name))}</div>`;
 const posTag = p => `<span class="pos-tag pos-${p.pos}">${p.pos === 'ANY' ? 'ALL' : p.pos}</span>`;
 const short = s => /^[\x00-\x7F]+$/.test(s) ? (s.length <= 4 ? s : s.slice(0, 3)).toUpperCase() : s.slice(0, 3);
@@ -786,35 +814,204 @@ function countUp(el, to, d = 650, decimals = 1) {
 }
 function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+function toast(msg, ms = 2400) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); if (ms) toastT = setTimeout(() => t.classList.remove('on'), ms); }
 
 /* ================= PHOTO ================= */
-function compressImage(file, max = 420) {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        // keep transparency for cut-out (background-removed) photos; plain photos stay small as JPEG
-        const alpha = /png|webp|gif/.test(file.type);
-        res(c.toDataURL(alpha ? 'image/webp' : 'image/jpeg', .85));
-      };
-      img.onerror = rej; img.src = fr.result;
-    };
-    fr.onerror = rej; fr.readAsDataURL(file);
-  });
+const IMG_MAX = 560;
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const blobToDataURL = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+async function shrink(src, max = IMG_MAX, type = 'image/jpeg') {
+  const img = await loadImg(src);
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL(type, .86);
 }
+async function compressImage(file) {
+  // keep transparency for cut-out (background-removed) photos; plain photos stay small as JPEG
+  return shrink(await blobToDataURL(file), IMG_MAX, /png|webp|gif/.test(file.type) ? 'image/webp' : 'image/jpeg');
+}
+
+/* --- face detection (MediaPipe, Apache-2.0) → auto framing --- */
+let faceP = null;
+function loadFaceDetector() {
+  return faceP ||= (async () => {
+    const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+    const vision = await import(V + '/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
+    return vision.FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: 'CPU' },
+      runningMode: 'IMAGE', minDetectionConfidence: .35 });
+  })().catch(e => { faceP = null; throw e; });
+}
+async function detectFace(src) {
+  const det = await loadFaceDetector(), img = await loadImg(src), iw = img.naturalWidth, ih = img.naturalHeight;
+  const run = (sx, sy, sw, sh, k) => {
+    const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const list = det.detect(c).detections || []; if (!list.length) return null;
+    const area = d => d.boundingBox.width * d.boundingBox.height * (d.categories?.[0]?.score ?? 1);
+    const bb = list.reduce((a, b) => area(b) > area(a) ? b : a).boundingBox;   // biggest / most confident face = the player
+    return { x: sx + bb.originX / k, y: sy + bb.originY / k, w: bb.width / k, h: bb.height / k };
+  };
+  // whole photo first, then zoomed-in upper crops for photos where the face is small
+  const box = run(0, 0, iw, ih, 1) || run(iw * .15, 0, iw * .7, ih * .6, 1.6) || run(iw * .25, 0, iw * .5, ih * .42, 2.3);
+  return box ? { box, iw, ih } : null;
+}
+function frameFromFace({ box, iw, ih }) {
+  const s0 = Math.max(FRAME.w / iw, FRAME.h / ih);               // cover-fit scale
+  const fcx = box.x + box.w / 2, fcy = box.y + box.h / 2;
+  const z = clamp(FACE_TARGET.fw / (box.w * s0), .5, 4);
+  return { z: +z.toFixed(4),
+    dx: +(FACE_TARGET.x - FRAME.cx - z * (fcx - iw / 2) * s0).toFixed(2),
+    dy: +(FACE_TARGET.y - FRAME.cy - z * (fcy - ih / 2) * s0).toFixed(2),
+    fx: +(fcx / iw).toFixed(3), fy: +(fcy / ih).toFixed(3), auto: true };
+}
+async function autoFrame(target) {           // target: player or editor working copy; returns true if a face was found
+  const r = await detectFace(target.image);
+  if (!r) return false;
+  target.photo = frameFromFace(r);
+  return true;
+}
+
+/* --- background removal (@imgly/background-removal, runs in the browser) --- */
+let bgP = null;
+function loadBgRemover() {
+  return bgP ||= (async () => {
+    for (const u of ['https://esm.sh/@imgly/background-removal@1.7.0', 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm']) {
+      try { const m = await import(u); if (m.removeBackground) return m; } catch (e) { console.warn('bg-removal load failed', u, e); }
+    }
+    throw new Error('load');
+  })().catch(e => { bgP = null; throw e; });
+}
+async function cutoutImage(target, onProgress) {
+  const m = await loadBgRemover();
+  const src = target.imageOrig || target.image;
+  const blob = await (await fetch(src)).blob();
+  const out = await m.removeBackground(blob, {
+    publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/',
+    model: 'isnet_quint8', output: { format: 'image/png' },
+    progress: (key, cur, total) => onProgress && onProgress(key, cur, total) });
+  const cut = await shrink(await blobToDataURL(out), IMG_MAX, 'image/webp');
+  if (!target.imageOrig) target.imageOrig = target.image;
+  target.image = cut; target.cutout = true;          // same pixel size as before, so the framing stays valid
+}
+function restoreBackground(target) {
+  if (target.imageOrig) target.image = target.imageOrig;
+  target.imageOrig = null; target.cutout = false;
+}
+
 function pickImage(p, after) {
   const inp = $('#imgInput');
   inp.onchange = async e => {
     const f = e.target.files[0]; inp.value = ''; if (!f) return;
-    try { p.image = await compressImage(f); save(); toast('อัปเดตรูปแล้ว'); after && after(); }
-    catch { toast('อ่านไฟล์รูปไม่สำเร็จ'); }
+    try {
+      p.image = await compressImage(f); p.imageOrig = null; p.cutout = false; p.photo = null;
+      toast('กำลังจัดตำแหน่งใบหน้า…', 0);
+      let framed = false; try { framed = await autoFrame(p); } catch (err) { console.warn(err); }
+      save(); toast(framed ? 'อัปเดตรูปและจัดสมดุลแล้ว' : 'อัปเดตรูปแล้ว · ปรับตำแหน่งเองได้ที่ “ปรับรูป”'); after && after();
+    } catch { toast('อ่านไฟล์รูปไม่สำเร็จ'); }
   };
   inp.click();
+}
+
+/* --- photo editor: zoom / drag / auto-balance / remove background --- */
+function openPhotoEditor(p, after) {
+  if (!p.image) { pickImage(p, after); return; }
+  const w = { ...p, photo: { ...photoOf(p) } };   // working copy, committed on save
+  openModal(`<h3>ปรับรูป · ${esc(p.name)}</h3><p class="muted">ลากบนการ์ดเพื่อเลื่อนรูป · เลื่อนแถบหรือหมุนล้อเมาส์เพื่อซูม</p>
+    <div class="pe">
+      <div class="pe-prev" id="pePrev"></div>
+      <div class="pe-ctrl">
+        <div class="form-row"><label>ซูม <b id="peZv"></b></label><input type="range" id="peZ" min="0.5" max="3.5" step="0.01"></div>
+        <button class="btn block" id="peAuto">✨ จัดสมดุลอัตโนมัติ (หาใบหน้า)</button>
+        <button class="btn block" id="peCut"></button>
+        <button class="btn block" id="peReset">↺ ค่าเริ่มต้น</button>
+        <div class="pe-bar" id="peBar"><i></i></div>
+        <div class="pe-msg" id="peMsg"></div>
+      </div>
+    </div>
+    <div class="mf"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="peSave">บันทึก</button></div>`, box => {
+    box.classList.add('wide');
+    const prev = $('#pePrev', box), zr = $('#peZ', box), msg = t => $('#peMsg', box).textContent = t;
+    const bar = (on, pct) => { const b = $('#peBar', box); b.classList.toggle('on', on); b.firstElementChild.style.width = (pct || 0) + '%'; };
+    const draw = () => { prev.innerHTML = cardSVG(w); sync(); };
+    const sync = () => {
+      const t = prev.querySelector('.ph-t'); if (t) t.setAttribute('transform', photoTransform(w.photo));
+      zr.value = w.photo.z; zr.style.setProperty('--p', ((w.photo.z - .5) / 3 * 100) + '%');
+      $('#peZv', box).textContent = Math.round(w.photo.z * 100) + '%';
+      $('#peCut', box).textContent = w.cutout ? '↩ คืนพื้นหลังเดิม' : '✂ ลบพื้นหลัง (AI)';
+    };
+    const zoomTo = z => { const ph = w.photo, nz = clamp(z, .5, 3.5), k = nz / ph.z;
+      // keep the face target point steady while zooming
+      ph.dx = (FACE_TARGET.x - FRAME.cx) - k * (FACE_TARGET.x - FRAME.cx - ph.dx);
+      ph.dy = (FACE_TARGET.y - FRAME.cy) - k * (FACE_TARGET.y - FRAME.cy - ph.dy);
+      ph.z = nz; ph.auto = false; sync(); };
+    draw();
+    zr.addEventListener('input', () => zoomTo(+zr.value));
+    prev.addEventListener('wheel', e => { e.preventDefault(); zoomTo(w.photo.z * (e.deltaY < 0 ? 1.05 : 1 / 1.05)); }, { passive: false });
+    let drag = null;
+    prev.addEventListener('pointerdown', e => { prev.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; });
+    prev.addEventListener('pointermove', e => {
+      if (!drag) return; const svg = prev.querySelector('svg'); if (!svg) return;
+      const r = svg.getBoundingClientRect(), k = 360 / r.width;
+      w.photo.dx += (e.clientX - drag.x) * k; w.photo.dy += (e.clientY - drag.y) * k; w.photo.auto = false;
+      drag = { x: e.clientX, y: e.clientY }; sync();
+    });
+    prev.addEventListener('pointerup', () => drag = null);
+    $('#peReset', box).addEventListener('click', () => { w.photo = { ...DEFAULT_PHOTO }; sync(); msg(''); });
+    $('#peAuto', box).addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true; msg('กำลังหาใบหน้า… (ครั้งแรกโหลดโมเดลเล็กน้อย)');
+      try { msg(await autoFrame(w) ? 'จัดให้หน้าอยู่กลาง ขนาดเท่าคนอื่นแล้ว' : 'หาใบหน้าไม่เจอ ลองลาก/ซูมเองได้เลย'); sync(); }
+      catch (err) { console.warn(err); msg('โหลดตัวหาใบหน้าไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)'); }
+      b.disabled = false;
+    });
+    $('#peCut', box).addEventListener('click', async e => {
+      const b = e.currentTarget;
+      if (w.cutout) { restoreBackground(w); draw(); msg('คืนพื้นหลังเดิมแล้ว'); return; }
+      b.disabled = true; msg('กำลังลบพื้นหลัง… ครั้งแรกต้องโหลดโมเดล AI ~45MB อาจใช้เวลาสักพัก'); bar(true, 2);
+      try {
+        await cutoutImage(w, (key, cur, total) => { if (total) bar(true, Math.min(98, cur / total * 100)); });
+        draw(); msg('ลบพื้นหลังแล้ว ✨ กดบันทึกเพื่อใช้');
+      } catch (err) { console.warn(err); msg('ลบพื้นหลังไม่สำเร็จ ลองใหม่อีกครั้ง หรือใช้เบราว์เซอร์ Chrome/Edge บนคอม'); }
+      bar(false); b.disabled = false;
+    });
+    $('#peSave', box).addEventListener('click', () => {
+      Object.assign(p, { image: w.image, imageOrig: w.imageOrig || null, cutout: !!w.cutout, photo: cleanPhoto(w.photo) });
+      save(); closeModal(); toast('บันทึกรูปแล้ว'); after && after();
+    });
+  });
+}
+
+/* --- bulk actions for every player that has a photo --- */
+async function bulkAutoFrame() {
+  const list = state.players.filter(p => p.image);
+  if (!list.length) { toast('ยังไม่มีใครอัปรูป'); return; }
+  if (!confirm(`จัดสมดุลรูปอัตโนมัติให้ ${list.length} คน?\nระบบจะหาใบหน้าแล้วซูม/จัดให้อยู่ตำแหน่งเดียวกันทุกใบ (ทับค่าที่ปรับเองไว้)`)) return;
+  const miss = [];
+  try {
+    for (let i = 0; i < list.length; i++) {
+      toast(`กำลังจัดสมดุลรูป ${i + 1}/${list.length} · ${list[i].name}`, 0);
+      if (!(await autoFrame(list[i]))) miss.push(list[i].name);
+    }
+  } catch (err) { console.warn(err); toast('โหลดตัวหาใบหน้าไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)'); return; }
+  save(); render(true);
+  toast(miss.length ? `จัดแล้ว ${list.length - miss.length} คน · หาหน้าไม่เจอ: ${miss.join(', ')} (ปรับเองได้)` : `จัดสมดุลรูปครบ ${list.length} คนแล้ว ✨`, 6000);
+}
+async function bulkCutout() {
+  const list = state.players.filter(p => p.image && !p.cutout);
+  if (!list.length) { toast('ทุกรูปลบพื้นหลังแล้ว'); return; }
+  if (!confirm(`ลบพื้นหลังรูปของ ${list.length} คน?\nครั้งแรกต้องโหลดโมเดล AI ~45MB และใช้เวลาคนละหลายวินาที\n(เก็บรูปเดิมไว้ กด “คืนพื้นหลังเดิม” ทีหลังได้)`)) return;
+  const fail = [];
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    toast(`กำลังลบพื้นหลัง ${i + 1}/${list.length} · ${p.name}`, 0);
+    try { await cutoutImage(p); save(); }
+    catch (err) { console.warn(err); fail.push(p.name); if (i === 0) { toast('ลบพื้นหลังไม่สำเร็จ ลองใหม่ หรือใช้ Chrome/Edge บนคอม', 6000); return; } }
+  }
+  render(true);
+  toast(fail.length ? `ลบแล้ว ${list.length - fail.length} คน · ไม่สำเร็จ: ${fail.join(', ')}` : `ลบพื้นหลังครบ ${list.length} คนแล้ว ✂`, 6000);
 }
 
 /* ================= DASHBOARD ================= */
@@ -961,7 +1158,7 @@ function cardSVG(p, attrs = '', s99 = ui.cardScale === 99) {
     return `<text x="${vx}" y="${y}" text-anchor="end" font-size="23" font-weight="800">${sv(p.stats[s])}</text><text x="${lx}" y="${y}" font-size="17" font-weight="600" fill-opacity=".85">${esc(short(s))}</text>`;
   }).join('');
   const photo = p.image
-    ? `<image href="${p.image}" x="96" y="18" width="260" height="272" preserveAspectRatio="xMidYMid slice" mask="url(#${u}m)"/>`
+    ? `<g mask="url(#${u}m)"><g class="ph-t" transform="${photoTransform(photoOf(p))}"><image href="${p.image}" x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="xMidYMid slice"/></g></g>`
     : `<g fill="${tx}" fill-opacity=".17"><circle cx="228" cy="116" r="50"/><path d="M126 292 Q130 186 228 175 Q326 186 330 292 Z"/></g>`;
   const ovrSize = String(ovr).length > 2 ? 48 : 60;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" ${attrs}>
@@ -1085,9 +1282,15 @@ function renderCard() {
         <button class="btn primary block" id="cDl">⤓ ดาวน์โหลดการ์ด (PNG)</button>
         <button class="btn block" id="cPoster">🖼 ดาวน์โหลดแบบโพสต์ 1080×1350</button>
         <button class="btn block" id="cPhoto">📷 ${p.image ? 'เปลี่ยนรูปผู้เล่น' : 'อัปโหลดรูปผู้เล่น'}</button>
+        ${p.image ? `<button class="btn block" id="cAdjust">🎯 ปรับรูป · ซูม · ลบพื้นหลัง</button>` : ''}
         <button class="btn block" id="cEdit">✎ แก้ไขคะแนน / stat</button>
       </div>
       <div class="hint">ขยับเมาส์บนการ์ดเพื่อเอียงดูเงาโฮโลแกรม · กด <kbd>←</kbd> <kbd>→</kbd> เปลี่ยนคน · สไตล์ที่เลือกจะบันทึกไว้กับผู้เล่นคนนั้น</div>
+      <div class="field photo-tools"><label>รูปของทุกคน</label>
+        <div class="ctrl-btns" style="margin:0">
+          <button class="btn block" id="cAutoAll">✨ จัดสมดุลรูปทุกคน (หาใบหน้า)</button>
+          <button class="btn block" id="cCutAll">✂ ลบพื้นหลังรูปทุกคน (AI)</button>
+        </div></div>
     </aside>
   </div>
   <div class="gallery-head"><h3>แกลเลอรีการ์ด</h3><span class="muted small">${ps.length} ใบ · เรียงตามคะแนน</span></div>
@@ -1105,6 +1308,9 @@ function renderCard() {
   $('#cStyles').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; p.cardStyle = b.dataset.s; save(); go(p.id); });
   $('#cScale').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; ui.cardScale = +b.dataset.n; go(p.id); });
   $('#cPhoto').addEventListener('click', () => pickImage(p, () => go(p.id)));
+  $('#cAdjust')?.addEventListener('click', () => openPhotoEditor(p, () => go(p.id)));
+  $('#cAutoAll').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; await bulkAutoFrame(); if (ui.view === 'card') go(p.id); });
+  $('#cCutAll').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; await bulkCutout(); if (ui.view === 'card') go(p.id); });
   $('#cEdit').addEventListener('click', () => openDrawer(p.id));
   const fname = s => `${s}-${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
   $('#cDl').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(cardSVG(p, 'width="360" height="520"'), 360, 520, 3, fname('card')); toast('ดาวน์โหลดการ์ดแล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
@@ -1314,7 +1520,7 @@ function renderDrawer() {
     <header class="dh"><button class="av-edit" id="dPhoto" title="เปลี่ยนรูป">${avatar(p, 'lg')}<span>📷</span></button>
       <div class="dh-info"><input class="dname" id="dName" value="${esc(p.name)}" maxlength="30">
         <div class="dh-links"><label class="switch"><input type="checkbox" id="dAtt" ${p.attending ? 'checked' : ''}><span></span><em id="dAttTx" style="font-style:normal">${p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'}</em></label>
-          <button class="link" id="dCard">🃏 ดูการ์ด</button>${p.image ? '<button class="link" id="dRmImg" style="color:var(--red)">ลบรูป</button>' : ''}</div></div>
+          <button class="link" id="dCard">🃏 ดูการ์ด</button>${p.image ? '<button class="link" id="dAdj">🎯 ปรับรูป</button><button class="link" id="dRmImg" style="color:var(--red)">ลบรูป</button>' : ''}</div></div>
       <button class="icon-btn" id="dClose" title="ปิด (Esc)">✕</button></header>
     <div class="dsec"><div class="dlabel">ตำแหน่งที่ถนัด</div><div class="seg" id="dPos">${Object.entries(POS).map(([k, l]) => `<button data-pos="${k}" class="${p.pos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="dsec t-${tier(p.rating)}" id="dRate"><div class="dlabel">Overall Rating</div>
@@ -1337,7 +1543,8 @@ function renderDrawer() {
   $('#dAtt').addEventListener('change', e => { p.attending = e.target.checked; $('#dAttTx').textContent = p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'; save(); });
   $('#dPos').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; p.pos = b.dataset.pos; save(); $$('#dPos button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#dPhoto').addEventListener('click', () => pickImage(p, renderDrawer));
-  $('#dRmImg')?.addEventListener('click', () => { p.image = null; save(); renderDrawer(); toast('ลบรูปแล้ว'); });
+  $('#dRmImg')?.addEventListener('click', () => { if (!confirm('ลบรูปของผู้เล่นคนนี้?')) return; Object.assign(p, { image: null, imageOrig: null, cutout: false, photo: null }); save(); renderDrawer(); toast('ลบรูปแล้ว'); });
+  $('#dAdj')?.addEventListener('click', () => openPhotoEditor(p, renderDrawer));
   $('#dCard').addEventListener('click', () => { ui.cardId = p.id; ui.view = 'card'; closeDrawer(); });
   bindSliders($('#dSliders'), p, () => { $('#dRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false); $('#dAvg').textContent = fmt(statAvg(p)); });
   $('#dNote').addEventListener('input', e => { p.note = e.target.value; save(); });
@@ -1355,9 +1562,11 @@ function renderDrawer() {
 $('#scrim').addEventListener('click', closeDrawer);
 
 /* ================= MODALS ================= */
-function openModal(html, bind, onClose) { const m = $('#modal'); $('#modalBox').innerHTML = html; m.hidden = false; m._onClose = onClose; bind && bind($('#modalBox')); }
+function openModal(html, bind, onClose) { const m = $('#modal'), b = $('#modalBox'); b.className = 'modal-box'; b.innerHTML = html; m.hidden = false; m._onClose = onClose; bind && bind(b); }
 function closeModal() { const m = $('#modal'); if (m.hidden) return; m.hidden = true; const f = m._onClose; m._onClose = null; f && f(); }
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
+let modalDownOnBackdrop = false;
+$('#modal').addEventListener('pointerdown', e => { modalDownOnBackdrop = e.target.id === 'modal'; });
+$('#modal').addEventListener('click', e => { if ((e.target.id === 'modal' && modalDownOnBackdrop) || e.target.closest('[data-close]')) closeModal(); });
 
 function openAddPlayer() {
   openModal(`<h3>เพิ่มผู้เล่นใหม่</h3><p class="muted">ผู้เล่นใหม่จะได้ stat เริ่มต้น 5 ทุกช่อง</p>
