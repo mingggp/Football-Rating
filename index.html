@@ -336,6 +336,7 @@ tfoot td{background:var(--s2);color:var(--tx2);font-weight:600;border-bottom:0}
 .card3d{--rx:0deg;--ry:0deg;--hx:50%;--hy:50%;--holo:.4;position:relative;width:min(360px,72vw);aspect-ratio:360/520;transform:perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .5s cubic-bezier(.2,.8,.2,1);
   filter:drop-shadow(0 30px 40px rgba(0,0,0,.55)) drop-shadow(0 0 34px color-mix(in srgb,var(--ray) 50%,transparent));animation:reveal 1s cubic-bezier(.2,.8,.2,1) both,idle 6s ease-in-out 1s infinite;cursor:grab}
 .card3d.tilting{transition:transform .08s linear;animation:none}
+.card3d.calm{animation:idle 6s ease-in-out infinite}
 @keyframes reveal{0%{transform:perspective(1100px) rotateY(-120deg) scale(.6);opacity:0}60%{opacity:1}100%{transform:perspective(1100px) rotateY(0) scale(1)}}
 @keyframes idle{0%,100%{transform:perspective(1100px) translateY(0) rotateY(0)}50%{transform:perspective(1100px) translateY(-10px) rotateY(5deg)}}
 .card-body svg{width:100%;height:100%;display:block}
@@ -480,13 +481,13 @@ body.is-offline .offline-bar{display:block}
 <aside class="drawer" id="drawer"><div class="drawer-in" id="drawerIn"></div></aside>
 <div class="modal" id="modal" hidden><div class="modal-box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
-<div class="offline-bar">⚠ ออฟไลน์ — เชื่อมฐานข้อมูลไม่ได้ ที่แก้หรืออัปรูปตอนนี้จะอยู่แค่ในเครื่องนี้ และจะถูกแทนที่ด้วยข้อมูลออนไลน์เมื่อต่อได้อีกครั้ง</div>
+<div class="offline-bar"><span id="offMsg"></span></div>
 
 <!-- Firebase realtime sync (same database as the original field version) -->
 <script type="module">
   try {
     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js");
-    const { getDatabase, ref, set, update, onValue } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js");
+    const { getDatabase, ref, set, update, onValue, onChildAdded, onChildChanged, onChildRemoved } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js");
     const app = initializeApp({
       apiKey: "AIzaSyA13EW8n-VK5NiaqFw3RWf3o_Gk6XMIVsc",
       authDomain: "football-rating-794e7.firebaseapp.com",
@@ -497,7 +498,7 @@ body.is-offline .offline-bar{display:block}
       appId: "1:744220509434:web:49e69dbbfe861d33743543",
       measurementId: "G-3JD4QNCKPC"
     });
-    window.FB = { db: getDatabase(app), ref, set, update, onValue };
+    window.FB = { db: getDatabase(app), ref, set, update, onValue, onChildAdded, onChildChanged, onChildRemoved };
     window.dispatchEvent(new Event('fb-ready'));
   } catch (e) {
     console.warn('Firebase unavailable — running offline', e);
@@ -529,13 +530,19 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const num = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isFinite(n) ? n : null; };
 
-function newPlayer(name, stats, attending = true, pos = 'ANY') {
-  return { id: uid(), name, pos, rating: null, attending, note: '', image: null, cardStyle: 'auto',
-           team: null, position: 'SUB', index: null, stats: Object.fromEntries(stats.map(s => [s, 5])) };
+const nextOrd = () => (state?.players || []).reduce((m, p) => Math.max(m, p.ord ?? 0), -1) + 1;
+function newPlayer(name, stats, attending = true, pos = 'ANY', ord = nextOrd()) {
+  return { id: uid(), ord, name, pos, rating: null, attending, note: '', cardStyle: 'auto', stats: Object.fromEntries(stats.map(s => [s, 5])) };
 }
 function fresh() {
   const stats = [...BASE_STATS];
-  return { v: 2, rosterMerged: true, stats, players: ROSTER.map(([n, a]) => newPlayer(n, stats, !!a)) };
+  return { v: 3, rosterMerged: true, stats, players: ROSTER.map(([n, a], i) => newPlayer(n, stats, !!a, 'ANY', i)) };
+}
+/* photos stored inline by older versions → pulled out into the separate image store */
+function legacyImages(d) {
+  const list = !d ? [] : Array.isArray(d.players) ? d.players : (d.players && typeof d.players === 'object' ? Object.values(d.players) : []);
+  const ok = s => typeof s === 'string' && s.startsWith('data:image/');
+  return list.filter(p => p && p.id && ok(p.image)).map(p => ({ id: p.id, src: p.image, orig: ok(p.imageOrig) ? p.imageOrig : null }));
 }
 function normalize(d) {
   if (!d || typeof d !== 'object') return null;
@@ -543,20 +550,24 @@ function normalize(d) {
   if (!list) return null;
   let stats = Array.isArray(d.stats) ? d.stats.filter(Boolean).map(String) : null;
   if (!stats) { const set = new Set(BASE_STATS); list.forEach(p => Object.keys(p?.stats || {}).forEach(k => set.add(k))); stats = [...set]; }
-  const players = list.filter(Boolean).map(p => {
+  const players = list.filter(p => p && typeof p === 'object').map((p, i) => {
     const pos = ['GK','DEF','FWD','ANY'].includes(p.pos) ? p.pos : (['GK','DEF','FWD'].includes(p.position) ? p.position : 'ANY');
     const st = {}; stats.forEach(s => { const v = num(p.stats?.[s]); st[s] = v == null ? 5 : clamp(v, 0, 10); });
     const r = num(p.rating);
-    return { ...p, id: p.id || uid(), name: String(p.name || 'ไม่มีชื่อ'), pos, rating: r == null ? null : clamp(r, 0, 10),
-             attending: p.attending !== false, note: String(p.note || ''),
-             image: typeof p.image === 'string' && p.image.startsWith('data:image/') ? p.image : null,
-             imageOrig: typeof p.imageOrig === 'string' && p.imageOrig.startsWith('data:image/') ? p.imageOrig : null,
-             cutout: !!p.cutout, photo: cleanPhoto(p.photo),
+    const { image, imageOrig, cutout, team, position, index, ...rest } = p;   // photos live in the image store, not in the player
+    return { ...rest, id: p.id || uid(), ord: num(p.ord) ?? i, name: String(p.name || 'ไม่มีชื่อ'), pos, rating: r == null ? null : clamp(r, 0, 10),
+             attending: p.attending !== false, note: String(p.note || ''), photo: cleanPhoto(p.photo),
              cardStyle: CARD_STYLES[p.cardStyle] ? p.cardStyle : 'auto', stats: st };
-  });
-  return { v: 2, rosterMerged: !!d.rosterMerged, stats, players };
+  }).sort((a, b) => a.ord - b.ord);
+  return { v: 3, rosterMerged: !!d.rosterMerged, stats, players };
 }
-function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } }
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    legacyImages(raw).forEach(l => { if (!IMG[l.id]) cacheImage(l.id, { ...l, v: 1, synced: false }); });
+    return normalize(raw);
+  } catch { return null; }
+}
 
 /* ================= CARD STYLES ================= */
 const CARD_STYLES = {
@@ -590,6 +601,37 @@ const photoOf = p => p.photo || DEFAULT_PHOTO;
 const photoTransform = ph => `translate(${(FRAME.cx + ph.dx).toFixed(2)} ${(FRAME.cy + ph.dy).toFixed(2)}) scale(${(+ph.z).toFixed(4)}) translate(${-FRAME.cx} ${-FRAME.cy})`;
 
 /* ================= STATE ================= */
+/* ================= IMAGE STORE =================
+   Photos are kept apart from the player data: Firebase "football-rating/images/{playerId}" and a local cache.
+   Keeps every edit small and fast, and a photo is uploaded once, right away, with a clear ok / error. */
+const IMG_PATH = 'football-rating/images', IMG_KEY = 'squad-rating-img-v1';
+const IMG = {};
+const isImgData = s => typeof s === 'string' && s.startsWith('data:image/');
+function dataURLtoBlob(d) {
+  const i = d.indexOf(','), mime = (d.slice(0, i).match(/data:([^;]+)/) || [])[1] || 'image/jpeg', bin = atob(d.slice(i + 1));
+  const u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+  return new Blob([u], { type: mime });
+}
+function cacheImage(id, rec) {
+  const old = IMG[id]; if (old?.url && old.url.startsWith('blob:')) URL.revokeObjectURL(old.url);
+  if (!rec || !isImgData(rec.src)) { delete IMG[id]; return; }
+  let url; try { url = URL.createObjectURL(dataURLtoBlob(rec.src)); } catch { url = rec.src; }
+  IMG[id] = { src: rec.src, orig: isImgData(rec.orig) ? rec.orig : null, v: num(rec.v) || 0, synced: !!rec.synced, url };
+}
+let imgPersistT;
+function persistImages() {
+  clearTimeout(imgPersistT);
+  imgPersistT = setTimeout(() => {
+    const dump = full => JSON.stringify(Object.fromEntries(Object.entries(IMG).map(([k, r]) => [k, full ? { src: r.src, orig: r.orig, v: r.v, synced: r.synced } : { src: r.src, v: r.v, synced: r.synced }])));
+    try { localStorage.setItem(IMG_KEY, dump(true)); }
+    catch { try { localStorage.setItem(IMG_KEY, dump(false)); } catch (e) { console.warn('local image cache full', e); } }
+  }, 300);
+}
+try { for (const [k, r] of Object.entries(JSON.parse(localStorage.getItem(IMG_KEY) || '{}'))) cacheImage(k, r); } catch {}
+const imgURL = p => p._src || IMG[p.id]?.url || null;      // for showing on screen (fast blob URL)
+const imgData = p => p._src || IMG[p.id]?.src || null;     // for exporting / AI tools (data URL)
+const hasImg = p => !!imgURL(p);
+
 let state = load() || fresh();
 const getP = id => state.players.find(p => p.id === id);
 const statAvg = p => state.stats.length ? state.stats.reduce((a, s) => a + (p.stats[s] ?? 0), 0) / state.stats.length : 0;
@@ -604,8 +646,8 @@ function mono(name) {
   const w = name.trim().split(/\s+/).filter(Boolean);
   return w.length ? f(w[0]) + (w[1] ? f(w[1]) : '') : '?';
 }
-const avatar = (p, size = '') => p.image
-  ? `<div class="av img ${size}" style="background-image:url('${p.image}');${p.photo?.fx != null ? `background-position:${(p.photo.fx * 100).toFixed(0)}% ${(p.photo.fy * 100).toFixed(0)}%;` : ''}"></div>`
+const avatar = (p, size = '') => hasImg(p)
+  ? `<div class="av img ${size}" style="background-image:url('${imgURL(p)}');${p.photo?.fx != null ? `background-position:${(p.photo.fx * 100).toFixed(0)}% ${(p.photo.fy * 100).toFixed(0)}%;` : ''}"></div>`
   : `<div class="av ${size}" style="--h:${hue(p.name)}">${esc(mono(p.name))}</div>`;
 const posTag = p => `<span class="pos-tag pos-${p.pos}">${p.pos === 'ANY' ? 'ALL' : p.pos}</span>`;
 const short = s => /^[\x00-\x7F]+$/.test(s) ? (s.length <= 4 ? s : s.slice(0, 3)).toUpperCase() : s.slice(0, 3);
@@ -615,42 +657,50 @@ function rankMap() {
   return m;
 }
 
-/* ================= SYNC (localStorage + Firebase) ================= */
-let fbReady = false, lastSent = null, pushT = null;
+/* ================= SYNC (localStorage + Firebase) =================
+   Players are stored by id ("players/{id}") so two people editing different players never overwrite each other.
+   Unsent local edits are kept if a remote update arrives in the meantime. */
+let fbReady = false, remoteSeen = false, imagesLoaded = false, lastSent = null, pushT = null, imgRemoteInitial = null;
 function canon(o) {
   if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']';
-  if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter(k => o[k] !== null && o[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter(k => o[k] !== null && o[k] !== undefined && !k.startsWith('_')).map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}';
   return JSON.stringify(o);
 }
-function snapshotSent() {
-  const clean = JSON.parse(JSON.stringify(state));
-  lastSent = { ids: state.players.map(p => p.id).join('|'), pj: clean.players.map(p => JSON.stringify(p)), sj: JSON.stringify(clean.stats), rm: !!clean.rosterMerged };
-}
+const snapshotOf = s => ({ byId: Object.fromEntries(s.players.map(p => [p.id, canon(p)])), sj: canon(s.stats), rm: !!s.rosterMerged });
+const plain = o => JSON.parse(JSON.stringify(o));
+const toWire = s => ({ v: 3, rosterMerged: !!s.rosterMerged, stats: s.stats, players: Object.fromEntries(s.players.map(p => [p.id, plain(p)])) });
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); } }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); }
-  updateSide();
-  if (fbReady) { clearTimeout(pushT); setSync('saving'); pushT = setTimeout(push, 500); }
+  saveLocal(); updateSide();
+  if (fbReady && remoteSeen) { clearTimeout(pushT); setSync('saving'); pushT = setTimeout(push, 400); }
 }
 function push() {
-  const FB = window.FB; if (!FB) return;
-  const clean = JSON.parse(JSON.stringify(state));
-  const ids = state.players.map(p => p.id).join('|'), pj = clean.players.map(p => JSON.stringify(p)), sj = JSON.stringify(clean.stats);
-  const ok = () => setSync('on'), bad = e => { console.warn(e); setSync('err'); };
-  if (lastSent && lastSent.ids === ids) {
-    const upd = {};
-    pj.forEach((s, i) => { if (s !== lastSent.pj[i]) upd['players/' + i] = clean.players[i]; });
-    if (sj !== lastSent.sj) upd.stats = clean.stats;
-    if (!!clean.rosterMerged !== lastSent.rm) upd.rosterMerged = !!clean.rosterMerged;
-    if (Object.keys(upd).length) { upd.v = 2; FB.update(FB.ref(FB.db, FB_PATH), upd).then(ok, bad); } else ok();
-  } else {
-    FB.set(FB.ref(FB.db, FB_PATH), clean).then(ok, bad);
-  }
-  lastSent = { ids, pj, sj, rm: !!clean.rosterMerged };
+  pushT = null;
+  const FB = window.FB; if (!FB || !remoteSeen) return;
+  const snap = snapshotOf(state), upd = {};
+  state.players.forEach(p => { if (snap.byId[p.id] !== lastSent?.byId[p.id]) upd['players/' + p.id] = plain(p); });
+  if (lastSent) for (const id in lastSent.byId) if (!(id in snap.byId)) upd['players/' + id] = null;
+  if (snap.sj !== lastSent?.sj) upd.stats = state.stats;
+  if (snap.rm !== lastSent?.rm) upd.rosterMerged = snap.rm;
+  lastSent = snap;
+  if (!Object.keys(upd).length) { setSync('on'); return; }
+  upd.v = 3;
+  FB.update(FB.ref(FB.db, FB_PATH), upd).then(() => { if (!pushT) setSync('on'); }, showSyncError);
 }
+const OFFLINE_MSG = '⚠ ออฟไลน์ — เชื่อมฐานข้อมูลไม่ได้ ที่แก้หรืออัปรูปตอนนี้จะอยู่แค่ในเครื่องนี้ (จะถูกส่งขึ้นเองเมื่อกลับมาออนไลน์)';
 function setSync(s) {
   const el = $('#sync'); el.className = 'sync ' + s;
   document.body.classList.toggle('is-offline', s === 'off' || s === 'err');
-  el.querySelector('span').textContent = { on:'ออนไลน์ · ซิงค์กับทุกคนแล้ว', saving:'กำลังบันทึก…', off:'ออฟไลน์ · เก็บในเครื่อง', err:'ซิงค์ไม่สำเร็จ' }[s];
+  if (s === 'off') $('#offMsg').textContent = OFFLINE_MSG;
+  el.querySelector('span').textContent = { on:'ออนไลน์ · ซิงค์กับทุกคนแล้ว', saving:'กำลังบันทึก…', off:'ออฟไลน์ · เก็บในเครื่อง', err:'บันทึกขึ้นออนไลน์ไม่สำเร็จ' }[s];
+}
+function showSyncError(e) {
+  console.warn('sync error', e);
+  const code = String(e?.code || e?.message || e || '');
+  setSync('err');
+  $('#offMsg').textContent = /permission/i.test(code)
+    ? '⛔ Firebase ไม่อนุญาตให้อ่าน/บันทึกข้อมูล (PERMISSION_DENIED) — กฎของฐานข้อมูลหมดอายุหรือถูกล็อก ต้องแก้ที่ Firebase Console → Realtime Database → Rules · ระหว่างนี้ข้อมูลเก็บไว้ในเครื่องนี้ก่อน'
+    : '⚠ บันทึกขึ้นออนไลน์ไม่สำเร็จ (' + code.slice(0, 80) + ') · ข้อมูลยังอยู่ในเครื่องนี้';
 }
 function mergeRoster() {
   if (state.rosterMerged) return false;
@@ -664,26 +714,97 @@ function mergeRoster() {
   state.rosterMerged = true;
   return true;
 }
+async function rewriteRemote(legacy) {    // one-time move from the old format (array + inline photos) to the new one
+  const FB = window.FB;
+  try {
+    for (const l of legacy) {
+      const r = IMG[l.id]; if (!r || r.synced) continue;
+      await FB.set(FB.ref(FB.db, IMG_PATH + '/' + l.id), { src: r.src, orig: r.orig, v: r.v || 1 });
+      r.synced = true;
+    }
+    persistImages();
+    await FB.set(FB.ref(FB.db, FB_PATH), toWire(state));
+    lastSent = snapshotOf(state); if (!pushT) setSync('on');
+  } catch (e) { showSyncError(e); }
+}
+async function rescueImages() {           // photos that only exist on this device (saved while offline / blocked) → upload them
+  if (!remoteSeen || !imagesLoaded) return;
+  const FB = window.FB, remote = imgRemoteInitial || {}; let n = 0;
+  for (const [id, r] of Object.entries(IMG)) {
+    const rr = remote[id];
+    if (!getP(id)) continue;
+    if (!r.synced && (!rr || (num(rr.v) || 0) < r.v)) {
+      try { await FB.set(FB.ref(FB.db, IMG_PATH + '/' + id), { src: r.src, orig: r.orig, v: r.v || Date.now() }); r.synced = true; n++; }
+      catch (e) { showSyncError(e); return; }
+    } else if (r.synced && !rr) cacheImage(id, null);         // deleted on another device
+  }
+  persistImages();
+  if (n) toast(`กู้รูปที่ค้างอยู่ในเครื่องนี้ขึ้นออนไลน์แล้ว ${n} รูป ✓`, 6000);
+  scheduleRefresh();
+}
 window.addEventListener('fb-fail', () => setSync('off'));
 setTimeout(() => { if (!fbReady) setSync('off'); }, 8000);   // Firebase never loaded (no internet / blocked preview)
 window.addEventListener('fb-ready', () => {
   const FB = window.FB; fbReady = true; setSync('saving');
-  FB.onValue(FB.ref(FB.db, '.info/connected'), s => { if (!s.val()) setSync('off'); else if (!$('#sync').classList.contains('saving')) setSync('on'); });
+  FB.onValue(FB.ref(FB.db, '.info/connected'), s => { if (!s.val()) setSync('off'); else if ($('#sync').classList.contains('off')) setSync('on'); });
+
   FB.onValue(FB.ref(FB.db, FB_PATH), snap => {
     const raw = snap.val();
-    if (!raw) { mergeRoster(); lastSent = null; push(); return; }
+    if (!raw) { remoteSeen = true; mergeRoster(); rewriteRemote([]); rescueImages(); return; }
+    const legacy = legacyImages(raw);
+    const oldFormat = Array.isArray(raw.players) || raw.v !== 3 || legacy.length > 0;
+    legacy.forEach(l => { if (!IMG[l.id]) cacheImage(l.id, { ...l, v: 1, synced: false }); });
     const d = normalize(raw); if (!d) return;
-    if (canon(d) === canon(state)) { snapshotSent(); setSync('on'); return; }
-    state = d; snapshotSent();
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-    if (mergeRoster()) save(); else setSync('on');
-    refreshFromRemote();
-  }, err => { console.warn(err); setSync('err'); });
+    const remoteSnap = snapshotOf(d);
+    if (pushT && lastSent) {               // keep edits made here that haven't been sent yet
+      const local = snapshotOf(state);
+      const dirty = state.players.filter(p => local.byId[p.id] !== lastSent.byId[p.id]);
+      const removed = Object.keys(lastSent.byId).filter(id => !(id in local.byId));
+      d.players = d.players.filter(p => !removed.includes(p.id) && !dirty.some(x => x.id === p.id)).concat(dirty).sort((a, b) => a.ord - b.ord);
+      if (local.sj !== lastSent.sj) d.stats = state.stats;
+    }
+    const changed = canon(d) !== canon(state);
+    state = d; lastSent = remoteSnap; remoteSeen = true; saveLocal();
+    const merged = mergeRoster();
+    if (oldFormat) rewriteRemote(legacy);
+    else if (merged || pushT) save();
+    else setSync('on');
+    if (changed || merged) scheduleRefresh();
+    rescueImages();
+  }, showSyncError);
+
+  const iref = FB.ref(FB.db, IMG_PATH);
+  const onImg = s => {
+    const r = s.val(), cur = IMG[s.key];
+    if (cur && r && cur.v === num(r.v)) { cur.synced = true; return; }
+    if (cur && !cur.synced && (cur.v || 0) > (num(r?.v) || 0)) return;   // newer photo waiting to upload from here
+    cacheImage(s.key, { ...r, synced: true }); persistImages(); scheduleRefresh();
+  };
+  FB.onChildAdded(iref, onImg, showSyncError);
+  FB.onChildChanged(iref, onImg, showSyncError);
+  FB.onChildRemoved(iref, s => { cacheImage(s.key, null); persistImages(); scheduleRefresh(); });
+  FB.onValue(iref, s => { imgRemoteInitial = s.val() || {}; imagesLoaded = true; rescueImages(); }, showSyncError, { onlyOnce: true });
 });
+async function storeImage(p, src, orig) {   // returns 'ok' | 'offline' | 'error'
+  cacheImage(p.id, { src, orig: orig || null, v: Date.now(), synced: false }); persistImages();
+  if (!fbReady || !window.FB || !remoteSeen) return 'offline';
+  const r = IMG[p.id];
+  setSync('saving');
+  try { await window.FB.set(window.FB.ref(window.FB.db, IMG_PATH + '/' + p.id), { src: r.src, orig: r.orig, v: r.v }); r.synced = true; persistImages(); if (!pushT) setSync('on'); return 'ok'; }
+  catch (e) { showSyncError(e); return 'error'; }
+}
+async function deleteImage(id) {
+  cacheImage(id, null); persistImages();
+  if (fbReady && window.FB) { try { await window.FB.set(window.FB.ref(window.FB.db, IMG_PATH + '/' + id), null); } catch (e) { showSyncError(e); } }
+}
+const saveResultToast = (r, okMsg) => toast(r === 'ok' ? okMsg : r === 'offline' ? '⚠ ตอนนี้ออฟไลน์ — รูปเก็บไว้ในเครื่องนี้ จะอัปขึ้นเองเมื่อกลับมาออนไลน์' : '⛔ บันทึกรูปขึ้นออนไลน์ไม่สำเร็จ — ดูแถบแจ้งเตือนด้านบน', r === 'ok' ? 2600 : 8000);
+let refreshT;
+function scheduleRefresh() { clearTimeout(refreshT); refreshT = setTimeout(refreshFromRemote, 120); }
 function refreshFromRemote() {
   if (ui.drawer && !getP(ui.drawer)) { closeDrawer(); return; }
   const a = document.activeElement;
   const typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)));
+  if (!$('#modal').hidden) { updateSide(); return; }
   if (ui.drawer && !$('#drawer').contains(a)) renderDrawer();
   if (!typing) render(true); else updateSide();
 }
@@ -751,6 +872,7 @@ function render(quiet) {
   $('#headActions').innerHTML = ui.view === 'dash' || ui.view === 'board' ? `<button class="btn primary" id="btnAdd">${ic('plus', 16)} เพิ่มผู้เล่น</button>` : '';
   $('#btnAdd')?.addEventListener('click', openAddPlayer);
   const view = $('#view');
+  ui._quiet = !!quiet;
   if (!quiet) { view.className = ''; void view.offsetWidth; view.className = 'view-anim'; }
   ({ dash: renderDash, rate: renderRate, card: renderCard, board: renderBoard, teams: renderTeams, compare: renderCompare })[ui.view]();
   updateSide();
@@ -874,7 +996,8 @@ function frameFromFace({ box, iw, ih }) {
     fx: +(fcx / iw).toFixed(3), fy: +(fcy / ih).toFixed(3), auto: true };
 }
 async function autoFrame(target) {           // target: player or editor working copy; returns true if a face was found
-  const r = await detectFace(target.image);
+  const src = imgData(target); if (!src) return false;
+  const r = await detectFace(src);
   if (!r) return false;
   target.photo = frameFromFace(r);
   return true;
@@ -890,44 +1013,36 @@ function loadBgRemover() {
     throw new Error('load');
   })().catch(e => { bgP = null; throw e; });
 }
-async function cutoutImage(target, onProgress) {
+async function makeCutout(src, onProgress) {   // data URL in → transparent WebP data URL out (same pixel size, so framing stays valid)
   const m = await loadBgRemover();
-  const src = target.imageOrig || target.image;
-  const blob = await (await fetch(src)).blob();
-  const out = await m.removeBackground(blob, {
+  const out = await m.removeBackground(dataURLtoBlob(src), {
     publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/',
     model: 'isnet_quint8', output: { format: 'image/png' },
     progress: (key, cur, total) => onProgress && onProgress(key, cur, total) });
-  const cut = await shrink(await blobToDataURL(out), IMG_MAX, 'image/webp');
-  if (!target.imageOrig) target.imageOrig = target.image;
-  target.image = cut; target.cutout = true;          // same pixel size as before, so the framing stays valid
-}
-function restoreBackground(target) {
-  if (target.imageOrig) target.image = target.imageOrig;
-  target.imageOrig = null; target.cutout = false;
+  return shrink(await blobToDataURL(out), IMG_MAX, 'image/webp');
 }
 
 function pickImage(p, after) {
   const inp = $('#imgInput');
   inp.onchange = async e => {
     const f = e.target.files[0]; inp.value = ''; if (!f) return;
-    try {
-      p.image = await compressImage(f); p.imageOrig = null; p.cutout = false; p.photo = null;
-      toast('กำลังจัดตำแหน่งใบหน้า…', 0);
-      let framed = false; try { framed = await autoFrame(p); } catch (err) { console.warn(err); }
-      save();
-      if (!fbReady) toast('⚠ อัปรูปแล้ว แต่ตอนนี้ออฟไลน์ — รูปนี้จะอยู่แค่ในเครื่องนี้ ไม่ขึ้นให้คนอื่นเห็น', 7000);
-      else toast(framed ? 'อัปเดตรูปและจัดสมดุลแล้ว' : 'อัปเดตรูปแล้ว · ปรับตำแหน่งเองได้ที่ “ปรับรูป”');
-      after && after();
-    } catch { toast('อ่านไฟล์รูปไม่สำเร็จ'); }
+    let data;
+    try { data = await compressImage(f); } catch { toast('อ่านไฟล์รูปไม่สำเร็จ'); return; }
+    p.photo = null; save();
+    toast('กำลังบันทึกรูป…', 0);
+    const r = await storeImage(p, data, null);      // upload first, right away
+    after && after();
+    saveResultToast(r, 'บันทึกรูปแล้ว ✓ กำลังจัดตำแหน่งใบหน้า…');
+    try { if (await autoFrame(p)) { save(); scheduleRefresh(); if (r === 'ok') toast('บันทึกรูปแล้ว ✓ จัดตำแหน่งหน้าให้แล้ว'); } else if (r === 'ok') toast('บันทึกรูปแล้ว ✓ (ปรับตำแหน่งเองได้ที่ “ปรับรูป”)'); }
+    catch (err) { console.warn(err); if (r === 'ok') toast('บันทึกรูปแล้ว ✓'); }
   };
   inp.click();
 }
 
 /* --- photo editor: zoom / drag / auto-balance / remove background --- */
 function openPhotoEditor(p, after) {
-  if (!p.image) { pickImage(p, after); return; }
-  const w = { ...p, photo: { ...photoOf(p) } };   // working copy, committed on save
+  if (!hasImg(p)) { pickImage(p, after); return; }
+  const w = { ...p, photo: { ...photoOf(p) }, _src: imgData(p), _orig: IMG[p.id]?.orig || null };   // working copy, committed on save
   openModal(`<h3>ปรับรูป · ${esc(p.name)}</h3><p class="muted">ลากบนการ์ดเพื่อเลื่อนรูป · เลื่อนแถบหรือหมุนล้อเมาส์เพื่อซูม</p>
     <div class="pe">
       <div class="pe-prev" id="pePrev"></div>
@@ -949,11 +1064,10 @@ function openPhotoEditor(p, after) {
       const t = prev.querySelector('.ph-t'); if (t) t.setAttribute('transform', photoTransform(w.photo));
       zr.value = w.photo.z; zr.style.setProperty('--p', ((w.photo.z - .5) / 3 * 100) + '%');
       $('#peZv', box).textContent = Math.round(w.photo.z * 100) + '%';
-      $('#peCut', box).textContent = w.cutout ? '↩ คืนพื้นหลังเดิม' : '✂ ลบพื้นหลัง (AI)';
+      $('#peCut', box).textContent = w._orig ? '↩ คืนพื้นหลังเดิม' : '✂ ลบพื้นหลัง (AI)';
     };
     const zoomTo = z => { const ph = w.photo, nz = clamp(z, .5, 3.5), k = nz / ph.z;
-      // keep the face target point steady while zooming
-      ph.dx = (FACE_TARGET.x - FRAME.cx) - k * (FACE_TARGET.x - FRAME.cx - ph.dx);
+      ph.dx = (FACE_TARGET.x - FRAME.cx) - k * (FACE_TARGET.x - FRAME.cx - ph.dx);   // keep the face point steady
       ph.dy = (FACE_TARGET.y - FRAME.cy) - k * (FACE_TARGET.y - FRAME.cy - ph.dy);
       ph.z = nz; ph.auto = false; sync(); };
     draw();
@@ -977,24 +1091,28 @@ function openPhotoEditor(p, after) {
     });
     $('#peCut', box).addEventListener('click', async e => {
       const b = e.currentTarget;
-      if (w.cutout) { restoreBackground(w); draw(); msg('คืนพื้นหลังเดิมแล้ว'); return; }
+      if (w._orig) { w._src = w._orig; w._orig = null; draw(); msg('คืนพื้นหลังเดิมแล้ว · กดบันทึกเพื่อใช้'); return; }
       b.disabled = true; msg('กำลังลบพื้นหลัง… ครั้งแรกต้องโหลดโมเดล AI ~45MB อาจใช้เวลาสักพัก'); bar(true, 2);
       try {
-        await cutoutImage(w, (key, cur, total) => { if (total) bar(true, Math.min(98, cur / total * 100)); });
-        draw(); msg('ลบพื้นหลังแล้ว ✨ กดบันทึกเพื่อใช้');
+        const cut = await makeCutout(w._src, (key, cur, total) => { if (total) bar(true, Math.min(98, cur / total * 100)); });
+        w._orig = w._src; w._src = cut; draw(); msg('ลบพื้นหลังแล้ว ✨ กดบันทึกเพื่อใช้');
       } catch (err) { console.warn(err); msg('ลบพื้นหลังไม่สำเร็จ ลองใหม่อีกครั้ง หรือใช้เบราว์เซอร์ Chrome/Edge บนคอม'); }
       bar(false); b.disabled = false;
     });
-    $('#peSave', box).addEventListener('click', () => {
-      Object.assign(p, { image: w.image, imageOrig: w.imageOrig || null, cutout: !!w.cutout, photo: cleanPhoto(w.photo) });
-      save(); closeModal(); toast('บันทึกรูปแล้ว'); after && after();
+    $('#peSave', box).addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true;
+      p.photo = cleanPhoto(w.photo); save();
+      const imgChanged = w._src !== imgData(p) || (w._orig || null) !== (IMG[p.id]?.orig || null);
+      if (imgChanged) { b.textContent = 'กำลังบันทึกรูป…'; const r = await storeImage(p, w._src, w._orig); saveResultToast(r, 'บันทึกรูปแล้ว ✓'); }
+      else toast('บันทึกแล้ว ✓');
+      closeModal(); after && after();
     });
   });
 }
 
 /* --- bulk actions for every player that has a photo --- */
 async function bulkAutoFrame() {
-  const list = state.players.filter(p => p.image);
+  const list = state.players.filter(hasImg);
   if (!list.length) { toast('ยังไม่มีใครอัปรูป'); return; }
   if (!confirm(`จัดสมดุลรูปอัตโนมัติให้ ${list.length} คน?\nระบบจะหาใบหน้าแล้วซูม/จัดให้อยู่ตำแหน่งเดียวกันทุกใบ (ทับค่าที่ปรับเองไว้)`)) return;
   const miss = [];
@@ -1008,15 +1126,18 @@ async function bulkAutoFrame() {
   toast(miss.length ? `จัดแล้ว ${list.length - miss.length} คน · หาหน้าไม่เจอ: ${miss.join(', ')} (ปรับเองได้)` : `จัดสมดุลรูปครบ ${list.length} คนแล้ว ✨`, 6000);
 }
 async function bulkCutout() {
-  const list = state.players.filter(p => p.image && !p.cutout);
+  const list = state.players.filter(p => hasImg(p) && !IMG[p.id]?.orig);
   if (!list.length) { toast('ทุกรูปลบพื้นหลังแล้ว'); return; }
   if (!confirm(`ลบพื้นหลังรูปของ ${list.length} คน?\nครั้งแรกต้องโหลดโมเดล AI ~45MB และใช้เวลาคนละหลายวินาที\n(เก็บรูปเดิมไว้ กด “คืนพื้นหลังเดิม” ทีหลังได้)`)) return;
   const fail = [];
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
     toast(`กำลังลบพื้นหลัง ${i + 1}/${list.length} · ${p.name}`, 0);
-    try { await cutoutImage(p); save(); }
-    catch (err) { console.warn(err); fail.push(p.name); if (i === 0) { toast('ลบพื้นหลังไม่สำเร็จ ลองใหม่ หรือใช้ Chrome/Edge บนคอม', 6000); return; } }
+    try {
+      const cur = imgData(p), cut = await makeCutout(cur);
+      if ((await storeImage(p, cut, cur)) === 'error') { render(true); return; }
+      scheduleRefresh();
+    } catch (err) { console.warn(err); fail.push(p.name); if (i === 0) { toast('ลบพื้นหลังไม่สำเร็จ ลองใหม่ หรือใช้ Chrome/Edge บนคอม', 6000); return; } }
   }
   render(true);
   toast(fail.length ? `ลบแล้ว ${list.length - fail.length} คน · ไม่สำเร็จ: ${fail.join(', ')}` : `ลบพื้นหลังครบ ${list.length} คนแล้ว ✂`, 6000);
@@ -1152,7 +1273,7 @@ function rateSet(v) {
 /* ================= FIFA-STYLE CARD ================= */
 let cardSeq = 0;
 const SVG_FONT = `font-family="Inter,'Noto Sans Thai','Segoe UI',Tahoma,Arial,sans-serif"`;
-function cardSVG(p, attrs = '', s99 = ui.cardScale === 99) {
+function cardSVG(p, attrs = '', s99 = ui.cardScale === 99, exp = false) {
   const u = 'c' + (++cardSeq), st = CARD_STYLES[styleOf(p)], [c0, c1, c2] = st.c, tx = st.tx;
   const ovr = p.rating == null ? '--' : s99 ? Math.round(p.rating * 10) : fmt(p.rating);
   const sv = v => s99 ? Math.round((v ?? 0) * 10) : fmt(v);
@@ -1165,8 +1286,9 @@ function cardSVG(p, attrs = '', s99 = ui.cardScale === 99) {
     const col = i < 3 ? 0 : 1, y = 377 + (i % 3) * 34, vx = col ? 236 : 94, lx = col ? 244 : 102;
     return `<text x="${vx}" y="${y}" text-anchor="end" font-size="23" font-weight="800">${sv(p.stats[s])}</text><text x="${lx}" y="${y}" font-size="17" font-weight="600" fill-opacity=".85">${esc(short(s))}</text>`;
   }).join('');
-  const photo = p.image
-    ? `<g mask="url(#${u}m)"><g class="ph-t" transform="${photoTransform(photoOf(p))}"><image href="${p.image}" x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="xMidYMid slice"/></g></g>`
+  const href = exp ? imgData(p) : imgURL(p);
+  const photo = href
+    ? `<g mask="url(#${u}m)"><g class="ph-t" transform="${photoTransform(photoOf(p))}"><image href="${href}" x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="xMidYMid slice"/></g></g>`
     : `<g fill="${tx}" fill-opacity=".17"><circle cx="228" cy="116" r="50"/><path d="M126 292 Q130 186 228 175 Q326 186 330 292 Z"/></g>`;
   const ovrSize = String(ovr).length > 2 ? 48 : 60;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" ${attrs}>
@@ -1234,7 +1356,7 @@ function posterSVG(p) {
   </g>
   <ellipse cx="540" cy="1078" rx="300" ry="34" fill="#000" fill-opacity=".7" filter="url(#pblur)"/>
   <path d="${SHAPE}" transform="translate(234 172) scale(1.7)" fill="${acc}" fill-opacity=".55" filter="url(#pblur)"/>
-  ${cardSVG(p, 'x="234" y="172" width="612" height="884"', s99)}
+  ${cardSVG(p, 'x="234" y="172" width="612" height="884"', s99, true)}
   <g ${SVG_FONT} fill="#fff">
     <text x="130" y="1168" font-size="20" font-weight="700" fill-opacity=".55" letter-spacing="4">OVERALL</text>
     <text x="130" y="1236" font-size="62" font-weight="900">${p.rating == null ? '—' : fmt(p.rating)}<tspan font-size="26" fill-opacity=".5"> /10</tspan></text>
@@ -1266,7 +1388,7 @@ function renderCard() {
   if (!ps.length) { V.innerHTML = `<div class="empty">ยังไม่มีผู้เล่น</div>`; return; }
   if (!getP(ui.cardId)) ui.cardId = ps[0].id;
   const p = getP(ui.cardId), sk = styleOf(p), st = CARD_STYLES[sk], idx = ps.indexOf(p);
-  const still = ui._cardSwitch; ui._cardSwitch = false;
+  const calm = ui._quiet, still = ui._cardSwitch || calm; ui._cardSwitch = false;
   const styleBtn = k => { const s = k === 'auto' ? CARD_STYLES[autoStyle(p.rating)] : CARD_STYLES[k];
     return `<button data-s="${k}" class="${(p.cardStyle || 'auto') === k ? 'on' : ''}" style="--a:${s.c[0]};--b:${s.c[1]};--d:${s.c[2]}"><i></i>${k === 'auto' ? 'อัตโนมัติ (' + s.n + ')' : s.n}</button>`; };
   V.innerHTML = `
@@ -1275,7 +1397,7 @@ function renderCard() {
       <div class="rays"></div><div class="spot"></div>
       <div class="particles">${Array.from({ length: 22 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(-Math.random() * 10).toFixed(1)}s;animation-duration:${(6 + Math.random() * 7).toFixed(1)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px"></i>`).join('')}</div>
       <div class="stage-tag">${esc(st.n.toUpperCase())}</div>
-      <div class="card3d" id="card3d" style="--holo:${st.holo}"><div class="card-body">${cardSVG(p)}</div><div class="holo"></div><div class="sheen"></div></div>
+      <div class="card3d ${calm ? 'calm' : ''}" id="card3d" style="--holo:${st.holo}"><div class="card-body">${cardSVG(p)}</div><div class="holo"></div><div class="sheen"></div></div>
       <div class="floor"></div>
       <div class="stage-nav"><button class="icon-btn" id="cPrev" title="คนก่อนหน้า">‹</button><span>${idx + 1} / ${ps.length}</span><button class="icon-btn" id="cNext" title="คนถัดไป">›</button></div>
     </section>
@@ -1289,8 +1411,8 @@ function renderCard() {
       <div class="ctrl-btns">
         <button class="btn primary block" id="cDl">⤓ ดาวน์โหลดการ์ด (PNG)</button>
         <button class="btn block" id="cPoster">🖼 ดาวน์โหลดแบบโพสต์ 1080×1350</button>
-        <button class="btn block" id="cPhoto">📷 ${p.image ? 'เปลี่ยนรูปผู้เล่น' : 'อัปโหลดรูปผู้เล่น'}</button>
-        ${p.image ? `<button class="btn block" id="cAdjust">🎯 ปรับรูป · ซูม · ลบพื้นหลัง</button>` : ''}
+        <button class="btn block" id="cPhoto">📷 ${hasImg(p) ? 'เปลี่ยนรูปผู้เล่น' : 'อัปโหลดรูปผู้เล่น'}</button>
+        ${hasImg(p) ? `<button class="btn block" id="cAdjust">🎯 ปรับรูป · ซูม · ลบพื้นหลัง</button>` : ''}
         <button class="btn block" id="cEdit">✎ แก้ไขคะแนน / stat</button>
       </div>
       <div class="hint">ขยับเมาส์บนการ์ดเพื่อเอียงดูเงาโฮโลแกรม · กด <kbd>←</kbd> <kbd>→</kbd> เปลี่ยนคน · สไตล์ที่เลือกจะบันทึกไว้กับผู้เล่นคนนั้น</div>
@@ -1306,7 +1428,7 @@ function renderCard() {
 
   // count-up on the big card
   const t = $('#card3d .ovr-num');
-  if (t && p.rating != null) { const to = ui.cardScale === 99 ? Math.round(p.rating * 10) : p.rating; t.textContent = '0'; setTimeout(() => countUp(t, to, 900, ui.cardScale === 99 ? 0 : 1), 350); }
+  if (t && p.rating != null && !calm) { const to = ui.cardScale === 99 ? Math.round(p.rating * 10) : p.rating; t.textContent = '0'; setTimeout(() => countUp(t, to, 900, ui.cardScale === 99 ? 0 : 1), 350); }
 
   const go = id => { ui.cardId = id; ui._cardSwitch = true; renderCard(); };
   $('#cPrev').addEventListener('click', () => go(ps[(idx - 1 + ps.length) % ps.length].id));
@@ -1321,7 +1443,7 @@ function renderCard() {
   $('#cCutAll').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; await bulkCutout(); if (ui.view === 'card') go(p.id); });
   $('#cEdit').addEventListener('click', () => openDrawer(p.id));
   const fname = s => `${s}-${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
-  $('#cDl').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(cardSVG(p, 'width="360" height="520"'), 360, 520, 3, fname('card')); toast('ดาวน์โหลดการ์ดแล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
+  $('#cDl').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(cardSVG(p, 'width="360" height="520"', ui.cardScale === 99, true), 360, 520, 3, fname('card')); toast('ดาวน์โหลดการ์ดแล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
   $('#cPoster').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(posterSVG(p), 1080, 1350, 1, fname('poster')); toast('ดาวน์โหลดโพสต์แล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
 
   // 3D tilt + holo
@@ -1528,7 +1650,7 @@ function renderDrawer() {
     <header class="dh"><button class="av-edit" id="dPhoto" title="เปลี่ยนรูป">${avatar(p, 'lg')}<span>📷</span></button>
       <div class="dh-info"><input class="dname" id="dName" value="${esc(p.name)}" maxlength="30">
         <div class="dh-links"><label class="switch"><input type="checkbox" id="dAtt" ${p.attending ? 'checked' : ''}><span></span><em id="dAttTx" style="font-style:normal">${p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'}</em></label>
-          <button class="link" id="dCard">🃏 ดูการ์ด</button>${p.image ? '<button class="link" id="dAdj">🎯 ปรับรูป</button><button class="link" id="dRmImg" style="color:var(--red)">ลบรูป</button>' : ''}</div></div>
+          <button class="link" id="dCard">🃏 ดูการ์ด</button>${hasImg(p) ? '<button class="link" id="dAdj">🎯 ปรับรูป</button><button class="link" id="dRmImg" style="color:var(--red)">ลบรูป</button>' : ''}</div></div>
       <button class="icon-btn" id="dClose" title="ปิด (Esc)">✕</button></header>
     <div class="dsec"><div class="dlabel">ตำแหน่งที่ถนัด</div><div class="seg" id="dPos">${Object.entries(POS).map(([k, l]) => `<button data-pos="${k}" class="${p.pos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="dsec t-${tier(p.rating)}" id="dRate"><div class="dlabel">Overall Rating</div>
@@ -1547,11 +1669,11 @@ function renderDrawer() {
   };
   const st = starsEl(p.rating, v => setR(v)); $('#dStars').appendChild(st);
   $('#dClear').addEventListener('click', () => setR(null));
-  $('#dName').addEventListener('input', e => { p.name = e.target.value.trim() || 'ไม่มีชื่อ'; if (!p.image) $('.dh .av').textContent = mono(p.name); save(); });
+  $('#dName').addEventListener('input', e => { p.name = e.target.value.trim() || 'ไม่มีชื่อ'; if (!hasImg(p)) $('.dh .av').textContent = mono(p.name); save(); });
   $('#dAtt').addEventListener('change', e => { p.attending = e.target.checked; $('#dAttTx').textContent = p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'; save(); });
   $('#dPos').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; p.pos = b.dataset.pos; save(); $$('#dPos button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#dPhoto').addEventListener('click', () => pickImage(p, renderDrawer));
-  $('#dRmImg')?.addEventListener('click', () => { if (!confirm('ลบรูปของผู้เล่นคนนี้?')) return; Object.assign(p, { image: null, imageOrig: null, cutout: false, photo: null }); save(); renderDrawer(); toast('ลบรูปแล้ว'); });
+  $('#dRmImg')?.addEventListener('click', () => { if (!confirm('ลบรูปของผู้เล่นคนนี้?')) return; p.photo = null; save(); deleteImage(p.id).then(() => { renderDrawer(); render(true); }); toast('ลบรูปแล้ว'); });
   $('#dAdj')?.addEventListener('click', () => openPhotoEditor(p, renderDrawer));
   $('#dCard').addEventListener('click', () => { ui.cardId = p.id; ui.view = 'card'; closeDrawer(); });
   bindSliders($('#dSliders'), p, () => { $('#dRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false); $('#dAvg').textContent = fmt(statAvg(p)); });
@@ -1561,7 +1683,7 @@ function renderDrawer() {
   $('#dDone').addEventListener('click', closeDrawer);
   $('#dDel').addEventListener('click', () => {
     if (!confirm(`ลบ "${p.name}" ออกจากก๊วน?`)) return;
-    state.players = state.players.filter(x => x.id !== p.id);
+    state.players = state.players.filter(x => x.id !== p.id); deleteImage(p.id);
     ui.sel?.delete(p.id);
     if (ui.result && [...ui.result.teams.flat(), ...ui.result.subs].includes(p.id)) ui.result = null;
     save(); toast(`ลบ ${p.name} แล้ว`); closeDrawer();
@@ -1622,19 +1744,28 @@ $('#btnStats').addEventListener('click', openStatManager);
 
 /* ================= IMPORT / EXPORT ================= */
 $('#btnExport').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  const images = Object.fromEntries(Object.entries(IMG).map(([k, r]) => [k, { src: r.src, orig: r.orig }]));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...state, images }, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = `squad-rating-${new Date().toISOString().slice(0, 10)}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Export เรียบร้อย');
 });
 $('#btnImport').addEventListener('click', () => $('#fileInput').click());
 $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const d = normalize(JSON.parse(await f.text())); if (!d) throw 0; d.rosterMerged = true; state = d; ui.sel = null; ui.result = null; save(); render(); toast(`Import ${d.players.length} คนเรียบร้อย`); }
+  let raw, d;
+  try { raw = JSON.parse(await f.text()); d = normalize(raw); if (!d) throw 0; } catch { toast('ไฟล์ไม่ถูกต้อง'); e.target.value = ''; return; }
+  try {
+    d.rosterMerged = true; state = d; ui.sel = null; ui.result = null; save(); render();
+    const imgs = [...legacyImages(raw), ...Object.entries(raw.images || {}).map(([id, r]) => ({ id, src: r?.src, orig: r?.orig }))].filter(x => isImgData(x.src) && getP(x.id));
+    for (let i = 0; i < imgs.length; i++) { toast(`กำลังนำเข้ารูป ${i + 1}/${imgs.length}`, 0); await storeImage(getP(imgs[i].id), imgs[i].src, isImgData(imgs[i].orig) ? imgs[i].orig : null); }
+    render(true); toast(`Import ${d.players.length} คน${imgs.length ? ` · รูป ${imgs.length} รูป` : ''} เรียบร้อย`);
+  }
   catch { toast('ไฟล์ไม่ถูกต้อง'); }
   e.target.value = '';
 });
 $('#btnReset').addEventListener('click', () => {
   if (!confirm('รีเซ็ตกลับเป็นรายชื่อเริ่มต้น?\nคะแนนและรูปทั้งหมดจะหาย (รวมถึงของทุกคนที่ใช้ลิงก์เดียวกัน) — แนะนำกด Export เก็บไว้ก่อน')) return;
+  Object.keys(IMG).forEach(deleteImage);
   state = fresh(); ui.sel = null; ui.result = null; ui.rateIdx = 0; save(); render(); toast('รีเซ็ตแล้ว');
 });
 
