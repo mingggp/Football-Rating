@@ -795,7 +795,9 @@ function compressImage(file, max = 420) {
         const k = Math.min(1, max / Math.max(img.width, img.height));
         const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        res(c.toDataURL('image/jpeg', .82));
+        // keep transparency for cut-out (background-removed) photos; plain photos stay small as JPEG
+        const alpha = /png|webp|gif/.test(file.type);
+        res(c.toDataURL(alpha ? 'image/webp' : 'image/jpeg', .85));
       };
       img.onerror = rej; img.src = fr.result;
     };
