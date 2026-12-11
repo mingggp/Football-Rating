@@ -203,14 +203,14 @@ function renderPlayerCard(p) {
         ${posTagHtml}
         <div class="player-avatar">${avatarHtml}</div>
         <div class="player-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
-        <div class="player-rating-mini">${p.rating.toFixed(1)}</div>
+        <div class="player-rating-mini">${(Number(p.rating) || 0).toFixed(1)}</div>
       </div>
       <!-- BACK -->
       <div class="card-back">
         <div class="card-back-bg">${avatarHtml}</div>
         <div class="card-back-overlay">
           <div class="card-back-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
-          <div class="card-back-rating-large">${p.rating.toFixed(1)}</div>
+          <div class="card-back-rating-large">${(Number(p.rating) || 0).toFixed(1)}</div>
           <div class="card-stats-grid">
             ${statsHtml}
           </div>
@@ -340,7 +340,7 @@ function openPlayerModal(id) {
 
   modalName.value = p.name;
   modalPosition.textContent = p.team ? `TEAM ${p.team} · ${p.position}` : 'SUB';
-  modalOverall.value = p.rating.toFixed(1);
+  modalOverall.value = (Number(p.rating) || 0).toFixed(1);
   modalInitials.textContent = initials(p.name);
 
   // Set avatar color based on team
@@ -780,7 +780,7 @@ function renderSummary() {
       } else if (col.key === 'position') {
         td.innerHTML = `<span class="pill pill-pos">${p.position}</span>`;
       } else if (col.key === 'rating') {
-        td.innerHTML = `<span class="rating-cell">${p.rating.toFixed(1)}</span>`;
+        td.innerHTML = `<span class="rating-cell">${(Number(p.rating) || 0).toFixed(1)}</span>`;
       } else if (col.key.startsWith('stat:')) {
         const v = p.stats[col.key.slice(5)];
         td.innerHTML = v === undefined ? '<span style="color:#5f6c8a">—</span>' : v.toFixed(1);

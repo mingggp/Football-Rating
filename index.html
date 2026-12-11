@@ -1,194 +1,475 @@
 <!DOCTYPE html>
 <html lang="th">
-
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Football Rating · 5v5</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Squad Rating · 5v5 Football</title>
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('squad-rating-theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Thai:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d13;--s1:#10151e;--s2:#151b26;--s3:#1d2431;--s4:#262f3f;--line:#222a38;
+  --tx:#e9edf5;--tx2:#9aa4b8;--tx3:#5f6b82;
+  --acc:#3ee0b0;--acc2:#5b8cff;--gold:#f5c451;--red:#ff6b7a;--purple:#a78bfa;
+  --elite:#a78bfa;--goldt:#f5c451;--good:#3ee0b0;--mid:#5b8cff;--low:#ff6b7a;--none:#5f6b82;
+  --r:14px;--sh:0 10px 30px rgba(0,0,0,.35);--scrim:rgba(4,6,10,.55);
+}
+[data-theme=light]{
+  --bg:#f3f5f9;--s1:#ffffff;--s2:#f6f8fb;--s3:#eceff5;--s4:#dde2ea;--line:#e3e7ee;
+  --tx:#111827;--tx2:#566076;--tx3:#8b94a7;
+  --acc:#10b98a;--acc2:#3b6cf6;--gold:#e3a008;--red:#e5484d;--purple:#7c5cf0;
+  --elite:#7c5cf0;--goldt:#d39a00;--good:#0ea97c;--mid:#3b6cf6;--low:#e5484d;--none:#9aa3b5;
+  --sh:0 12px 32px rgba(20,30,60,.10);--scrim:rgba(15,20,35,.32);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font-family:Inter,'Noto Sans Thai',system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased;display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(800px 500px at 85% -10%,rgba(91,140,255,.10),transparent 60%),radial-gradient(700px 500px at 10% 110%,rgba(62,224,176,.08),transparent 60%)}
+[data-theme=light] body::before{background:radial-gradient(800px 500px at 85% -10%,rgba(59,108,246,.07),transparent 60%),radial-gradient(700px 500px at 10% 110%,rgba(16,185,138,.06),transparent 60%)}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+kbd{background:var(--s3);border:1px solid var(--s4);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;font-family:inherit;color:var(--tx)}
+.muted{color:var(--tx2)}.small{font-size:12px}
+.t-elite{--tc:var(--elite)}.t-gold{--tc:var(--goldt)}.t-good{--tc:var(--good)}.t-mid{--tc:var(--mid)}.t-low{--tc:var(--low)}.t-none{--tc:var(--none)}
+
+/* ---------- SIDEBAR ---------- */
+.side{position:sticky;top:0;height:100vh;background:color-mix(in srgb,var(--s1) 85%,transparent);backdrop-filter:blur(12px);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px;z-index:40}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 22px}
+.brand-logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-weight:800;color:#fff;font-size:15px;box-shadow:0 6px 20px color-mix(in srgb,var(--acc) 35%,transparent)}
+.brand b{display:block;font-size:15px;letter-spacing:.3px}.brand span{font-size:11px;color:var(--tx3);letter-spacing:1.5px;text-transform:uppercase}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav-label{font-size:10.5px;letter-spacing:1.6px;color:var(--tx3);text-transform:uppercase;padding:14px 10px 6px;font-weight:600}
+.nav button{display:flex;align-items:center;gap:11px;background:none;border:0;padding:10px 12px;border-radius:10px;color:var(--tx2);font-weight:500;text-align:left;transition:.18s;position:relative;white-space:nowrap}
+.nav button:hover{background:var(--s2);color:var(--tx)}
+.nav button.on{background:var(--s3);color:var(--tx)}
+.nav button.on::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)}
+.nav button.on svg{color:var(--acc)}
+.nav .badge{margin-left:auto;background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);font-size:11px;font-weight:700;padding:1px 7px;border-radius:20px}
+.nav .new{margin-left:auto;background:linear-gradient(135deg,var(--gold),var(--red));color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:20px;letter-spacing:.5px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.sync{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx2);padding:0 6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--tx3);flex-shrink:0}
+.sync.on i{background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.sync.saving i{background:var(--gold);animation:blink 1s infinite}
+.sync.err i{background:var(--red)}
+@keyframes blink{50%{opacity:.3}}
+.prog-card{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:13px}
+.prog-card .row{display:flex;justify-content:space-between;font-size:12px;color:var(--tx2);margin-bottom:8px}
+.prog-card .row b{color:var(--tx)}
+.pbar{height:6px;background:var(--s4);border-radius:6px;overflow:hidden}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:6px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.side-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.side-tools button,.side-tools a{background:var(--s2);border:1px solid var(--line);border-radius:9px;padding:8px;font-size:12px;color:var(--tx2);transition:.15s;text-align:center;text-decoration:none}
+.side-tools button:hover,.side-tools a:hover{color:var(--tx);border-color:var(--s4)}
+.side-tools .wide{grid-column:1/-1}
+.side-tools .danger:hover{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+
+/* ---------- MAIN ---------- */
+main{min-width:0;padding:28px 34px 60px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+.head h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.3px}
+.head p{margin:4px 0 0;color:var(--tx2)}
+.head-right{display:flex;align-items:center;gap:10px}
+.view-anim{animation:viewIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:9px 15px;font-weight:600;font-size:13px;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--s4);background:var(--s3)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 80%,#000));border:0;color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 30%,transparent)}
+[data-theme=dark] .btn.primary{color:#04140e;background:linear-gradient(135deg,var(--acc),#2bc79a)}
+.btn.primary:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent);background:color-mix(in srgb,var(--red) 6%,transparent)}
+.btn.danger:hover{background:color-mix(in srgb,var(--red) 14%,transparent)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5;pointer-events:none}
+.link{background:none;border:0;color:var(--acc2);font-size:12px;font-weight:600;padding:0}
+.link:hover{text-decoration:underline}
+.icon-btn{width:36px;height:36px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;color:var(--tx2);transition:.15s;flex-shrink:0}
+.icon-btn:hover{color:var(--tx);border-color:var(--s4)}
+.icon-btn.sm{width:26px;height:26px;font-size:11px}
+
+.seg{display:inline-flex;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{background:none;border:0;padding:6px 12px;border-radius:7px;color:var(--tx2);font-size:12.5px;font-weight:600;transition:.15s}
+.seg button:hover{color:var(--tx)}
+.seg button.on{background:var(--s3);color:var(--tx)}
+[data-theme=light] .seg button.on{background:var(--s1);box-shadow:0 1px 3px rgba(20,30,60,.12)}
+[data-theme=light] .seg{background:var(--s3)}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;color:var(--tx2);font-size:13px;user-select:none}
+.switch input{display:none}
+.switch span{width:34px;height:20px;border-radius:20px;background:var(--s4);position:relative;transition:.2s;flex-shrink:0}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked+span{background:var(--acc)}
+.switch input:checked+span::after{left:17px}
+
+.av{--h:200;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex-shrink:0;background:linear-gradient(135deg,hsl(var(--h) 65% 55%),hsl(calc(var(--h) + 45) 60% 38%));box-shadow:inset 0 0 0 2px rgba(255,255,255,.14);font-size:14px;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.av.img{background-size:cover;background-position:center;color:transparent}
+.av.xs{width:22px;height:22px;font-size:10px}.av.sm{width:30px;height:30px;font-size:12px}
+.av.lg{width:58px;height:58px;font-size:20px}.av.xl{width:96px;height:96px;font-size:32px}
+
+.stars{display:inline-flex;gap:1px;user-select:none;line-height:1}
+.st{color:var(--s4);font-size:15px;transition:transform .12s,color .12s}
+.st.full{color:var(--gold)}
+.st.half{background:linear-gradient(90deg,var(--gold) 50%,var(--s4) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stars.edit .st{cursor:pointer;font-size:24px}
+.stars.edit .st:hover{transform:scale(1.2)}
+.stars.big .st{font-size:30px}
+
+/* ---------- DASHBOARD ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:6px;animation:viewIn .4s backwards}
+.kpi:nth-child(2){animation-delay:.05s}.kpi:nth-child(3){animation-delay:.1s}.kpi:nth-child(4){animation-delay:.15s}
+.kl{font-size:12px;color:var(--tx2);font-weight:500}
+.kv{font-size:28px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kv small{font-size:15px;color:var(--tx3);font-weight:600}
+.ks{font-size:12px;color:var(--tx3)}
+.kpi-mvp{background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 12%,transparent),color-mix(in srgb,var(--purple) 6%,transparent)),var(--s1);border-color:color-mix(in srgb,var(--gold) 30%,transparent)}
+.mvp-row{display:flex;align-items:center;gap:10px}
+.mvp-row b{font-size:17px}
+.mvp-row .num{margin-left:auto;color:var(--gold);font-weight:800;font-size:20px}
+.banner{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc2) 12%,transparent),color-mix(in srgb,var(--acc2) 3%,transparent));border:1px solid color-mix(in srgb,var(--acc2) 25%,transparent);border-radius:var(--r);padding:12px 16px;margin-bottom:18px}
+.banner .dot{width:8px;height:8px;border-radius:50%;background:var(--acc2);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc2) 20%,transparent);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px transparent}}
+.banner span{flex:1;color:var(--tx2)}.banner span b{color:var(--tx)}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.search{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:0 12px;flex:1;min-width:200px;max-width:340px;color:var(--tx3);transition:.15s}
+.search:focus-within{border-color:var(--acc2);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc2) 15%,transparent)}
+.search input{background:none;border:0;outline:none;padding:9px 0;flex:1;color:var(--tx)}
+select{background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:8px 12px;outline:none;cursor:pointer}
+.toolbar select{margin-left:auto}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px;perspective:900px}
+.pcard{--rx:0deg;--ry:0deg;position:relative;background:linear-gradient(170deg,var(--s2),var(--s1));border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;transition:transform .18s ease,border-color .2s,box-shadow .2s;transform:rotateX(var(--rx)) rotateY(var(--ry));animation:cardIn .45s cubic-bezier(.2,.8,.2,1) backwards;overflow:hidden}
+[data-theme=light] .pcard{background:var(--s1);box-shadow:0 1px 2px rgba(20,30,60,.05)}
+.pcard::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--tc);opacity:.85}
+.pcard::after{content:"";position:absolute;inset:0;background:radial-gradient(300px 140px at var(--mx,50%) var(--my,0%),rgba(255,255,255,.06),transparent 60%);pointer-events:none;opacity:0;transition:opacity .2s}
+.pcard:hover{border-color:color-mix(in srgb,var(--tc) 45%,var(--line));box-shadow:0 14px 34px rgba(0,0,0,.25),0 0 0 1px color-mix(in srgb,var(--tc) 20%,transparent)}
+[data-theme=light] .pcard:hover{box-shadow:0 14px 30px rgba(20,30,60,.12),0 0 0 1px color-mix(in srgb,var(--tc) 25%,transparent)}
+.pcard:hover::after{opacity:1}
+.pcard.away{opacity:.55}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.pc-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pc-name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-sub{display:flex;align-items:center;gap:6px;margin-top:3px}
+.pos-tag{font-size:10.5px;font-weight:700;letter-spacing:.6px;padding:2px 7px;border-radius:6px;background:var(--s3);color:var(--tx2)}
+.pos-GK{background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}.pos-DEF{background:color-mix(in srgb,var(--acc2) 14%,transparent);color:var(--acc2)}.pos-FWD{background:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}
+.att{margin-left:auto;align-self:flex-start;width:24px;height:24px;border-radius:7px;border:1px solid var(--line);background:var(--s1);display:grid;place-items:center;font-size:12px;color:var(--tx3);transition:.15s}
+.att.on{background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 35%,transparent);color:var(--acc)}
+.pc-ovr{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.pc-ovr b{font-size:30px;font-weight:800;letter-spacing:-1px;color:var(--tc);font-variant-numeric:tabular-nums}
+.pc-ovr b.none{font-size:13px;font-weight:600;letter-spacing:0;color:var(--tx3)}
+.ms{display:grid;grid-template-columns:34px 1fr 24px;align-items:center;gap:8px;font-size:11px;margin-top:6px}
+.ms span{color:var(--tx3);font-weight:600;letter-spacing:.4px}
+.ms i{height:4px;border-radius:4px;background:var(--s4);position:relative;overflow:hidden}
+.ms i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--c,var(--acc2));border-radius:4px;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes grow{from{width:0}}
+.ms b{text-align:right;font-variant-numeric:tabular-nums;color:var(--tx2)}
+.empty{padding:50px 20px;text-align:center;color:var(--tx3);border:1px dashed var(--line);border-radius:var(--r)}
+
+/* ---------- RATE ---------- */
+.rate-wrap{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:start}
+.rate-list{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:8px;max-height:calc(100vh - 150px);overflow:auto;position:sticky;top:20px}
+.rl-item{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:9px;padding:7px 9px;text-align:left;color:var(--tx2);transition:.12s}
+.rl-item:hover{background:var(--s2);color:var(--tx)}
+.rl-item.on{background:var(--s3);color:var(--tx)}
+.rl-item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rl-item b{font-size:12px;font-variant-numeric:tabular-nums;color:var(--tc)}
+.rl-item b.pending{color:var(--tx3);font-weight:500}
+.rate-progress{display:flex;align-items:center;gap:14px;margin-bottom:14px;color:var(--tx2)}
+.rate-progress .pbar{flex:1}
+.rate-progress b{color:var(--tx)}
+.rate-card{background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid var(--line);border-radius:20px;padding:26px;display:grid;grid-template-columns:1fr 300px;gap:24px;position:relative;overflow:hidden;animation:cardIn .4s cubic-bezier(.2,.8,.2,1)}
+[data-theme=light] .rate-card{background:var(--s1);box-shadow:var(--sh)}
+.rate-card::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:var(--tc);opacity:.07;filter:blur(60px);top:-200px;left:-120px;transition:background .4s}
+.rc-left{display:flex;flex-direction:column;align-items:flex-start;gap:12px;position:relative}
+.rc-id{display:flex;align-items:center;gap:18px}
+.rc-id h2{margin:0;font-size:30px;letter-spacing:-.5px}
+.rc-id .counter{color:var(--tx3);font-size:12px;font-weight:600;letter-spacing:1px}
+.big-ovr{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.big-ovr b{font-size:64px;line-height:1;font-weight:800;letter-spacing:-2px;color:var(--tc);font-variant-numeric:tabular-nums;transition:color .3s}
+.big-ovr span{color:var(--tx3);font-weight:600;font-size:18px}
+.bump{animation:bump .35s}
+@keyframes bump{40%{transform:scale(1.12)}}
+.hint{color:var(--tx3);font-size:12px;line-height:1.9}
+.rc-right{position:relative;display:flex;align-items:center}
+.rc-stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 22px;padding-top:18px;border-top:1px solid var(--line);position:relative}
+.rate-nav{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.rate-nav .btn.primary{margin-left:auto}
+
+.sl{display:flex;flex-direction:column;gap:7px}
+.sl-top{display:flex;justify-content:space-between;font-size:12.5px;color:var(--tx2);font-weight:600}
+.sl-top b{color:var(--tc);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--tc) var(--p),var(--s4) var(--p));outline:none;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--tc);box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .12s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--tc)}
+
+.radar{display:block;overflow:visible;max-width:320px;margin:auto}
+.radar .rg{fill:none;stroke:var(--line);stroke-width:1}
+.radar .ra{stroke:var(--line)}
+.radar .rl{fill:var(--tx2);font-size:10.5px;font-weight:600;font-family:inherit}
+.radar .rs{transform-box:view-box;transform-origin:center;animation:radarIn .7s cubic-bezier(.2,.8,.2,1) backwards}
+.radar.noanim .rs{animation:none}
+.radar .rs polygon{fill:var(--c);fill-opacity:.2;stroke:var(--c);stroke-width:2;stroke-linejoin:round}
+.radar .rs circle{fill:var(--c)}
+@keyframes radarIn{from{transform:scale(0);opacity:0}}
+.radar-empty{color:var(--tx3);font-size:12px;text-align:center;padding:30px 10px}
+
+/* ---------- BOARD ---------- */
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px;align-items:end;margin-bottom:20px}
+.pod{background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;animation:podRise .6s cubic-bezier(.2,.8,.2,1) backwards;transition:transform .2s}
+.pod:hover{transform:translateY(-3px)}
+.pod.p1{padding:26px 18px;border-color:color-mix(in srgb,var(--gold) 40%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 12%,transparent),var(--s1));animation-delay:.15s}
+.pod.p2{animation-delay:.05s}.pod.p3{animation-delay:.25s}
+@keyframes podRise{from{opacity:0;transform:translateY(30px)}}
+.medal{font-size:11px;font-weight:800;letter-spacing:1px;padding:3px 10px;border-radius:20px}
+.p1 .medal{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--gold)}.p2 .medal{background:rgba(150,165,190,.16);color:#9aa7bd}.p3 .medal{background:rgba(214,140,90,.16);color:#d0875a}
+.pod .nm{font-weight:700;font-size:15px}
+.pod .sc{font-size:26px;font-weight:800;color:var(--tc)}
+.pod.p1 .sc{font-size:34px}
+.pod.ghost{opacity:.35;cursor:default}
+.table-wrap{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th{position:sticky;top:0;background:var(--s2);text-align:left;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--tx3);font-weight:700;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap;transition:color .15s}
+th:hover{color:var(--tx)}
+th.sorted{color:var(--acc)}
+th.sorted::after{content:" ↓"}th.sorted.asc::after{content:" ↑"}
+td{padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer;transition:background .12s;animation:viewIn .35s backwards}
+tbody tr:hover{background:var(--s2)}
+tfoot td{background:var(--s2);color:var(--tx2);font-weight:600;border-bottom:0}
+.rank{width:30px;height:24px;display:inline-grid;place-items:center;border-radius:7px;background:var(--s3);font-weight:700;font-size:12px;color:var(--tx2)}
+.rank.r1{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--gold)}.rank.r2{background:rgba(150,165,190,.16);color:#9aa7bd}.rank.r3{background:rgba(214,140,90,.16);color:#d0875a}
+.who{display:flex;align-items:center;gap:10px;font-weight:600}
+.rbar{display:flex;align-items:center;gap:10px}
+.rbar b{color:var(--tc);font-weight:800;width:28px}
+.rbar i{width:90px;height:5px;background:var(--s4);border-radius:5px;overflow:hidden;position:relative}
+.rbar i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--tc);border-radius:5px;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards}
+.cell-t{color:var(--tc);font-weight:600}
+.dotst{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
+.dotst::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tx3)}
+.dotst.on{color:var(--acc)}.dotst.on::before{background:var(--acc)}
+
+/* ---------- TEAMS ---------- */
+.teams-wrap{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.panel h3{margin:0 0 14px;font-size:15px}
+.field{margin-bottom:16px}
+.field>label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx2);font-weight:600;margin-bottom:8px;flex-wrap:wrap}
+.field select{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto;padding:2px}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--line);border-radius:20px;padding:4px 10px 4px 4px;font-size:12.5px;color:var(--tx3);transition:.15s}
+.chip b{font-size:11px;color:var(--tx3);font-weight:600}
+.chip.on{background:color-mix(in srgb,var(--acc) 9%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--tx)}
+.chip.on b{color:var(--acc)}
+.chip:not(.on) .av{filter:grayscale(1);opacity:.5}
+.tb-sum{background:var(--s2);border-radius:10px;padding:11px 13px;font-size:12.5px;color:var(--tx2);margin-bottom:14px;line-height:1.7}
+.tb-sum b{color:var(--tx)}
+.tres-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.balance{flex:1;min-width:220px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px}
+.balance .pbar{flex:1}
+.balance b{font-size:13px;white-space:nowrap}
+.teams-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.team{--tcol:var(--acc);background:var(--s1);border:1px solid var(--line);border-radius:16px;overflow:hidden;animation:cardIn .5s cubic-bezier(.2,.8,.2,1) backwards}
+.team-h{padding:14px 16px;background:linear-gradient(135deg,color-mix(in srgb,var(--tcol) 18%,transparent),transparent);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.team-h h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.team-h h4::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--tcol)}
+.team-h .avg{text-align:right}
+.team-h .avg b{font-size:22px;font-weight:800;color:var(--tcol);display:block;line-height:1}
+.team-h .avg small{color:var(--tx3);font-size:11px}
+.team ul{list-style:none;margin:0;padding:6px}
+.team li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;animation:viewIn .4s backwards;cursor:pointer}
+.team li:hover{background:var(--s2)}
+.team li span{flex:1;font-weight:500}
+.team li b{font-size:12.5px;color:var(--tc);font-variant-numeric:tabular-nums}
+.subs{margin-top:14px;background:var(--s1);border:1px dashed var(--s4);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.subs>b{font-size:12px;color:var(--tx2);margin-right:4px}
+.subs .chip{color:var(--tx);cursor:default}
+.placeholder{display:grid;place-items:center;text-align:center;min-height:360px;color:var(--tx3);border:1px dashed var(--line);border-radius:16px;padding:30px}
+.placeholder .big{font-size:40px;opacity:.6}
+
+/* ---------- COMPARE ---------- */
+.cmp-pick{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin-bottom:18px}
+.cmp-side{display:flex;align-items:center;gap:14px;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px 16px;border-top:3px solid var(--c)}
+.cmp-side.r{flex-direction:row-reverse;text-align:right}
+.cmp-side select{flex:1;font-weight:700;font-size:15px;background:transparent;border:0;padding:4px 0}
+.cmp-side .ov{font-size:30px;font-weight:800;color:var(--c);font-variant-numeric:tabular-nums}
+.vs{width:44px;height:44px;border-radius:50%;background:var(--s3);display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--tx2);border:1px solid var(--s4)}
+.cmp-body{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+.h2h{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:10px 18px}
+.h2h-row{display:grid;grid-template-columns:40px 1fr 96px 1fr 40px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);animation:viewIn .4s backwards}
+.h2h-row:last-child{border-bottom:0}
+.h2h-row>span{text-align:center;font-size:12px;font-weight:700;color:var(--tx2);letter-spacing:.4px}
+.h2h-row>b{font-variant-numeric:tabular-nums;color:var(--tx3);font-weight:700}
+.h2h-row>b:last-child{text-align:right}
+.h2h-row>b.win{color:var(--tx)}
+.hb{height:8px;background:var(--s3);border-radius:8px;overflow:hidden;display:flex}
+.hb.l{justify-content:flex-end}
+.hb i{height:100%;width:var(--w);background:var(--c);border-radius:8px;opacity:.45;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards}
+.hb i.win{opacity:1}
+.verdict{margin-top:14px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px 18px;color:var(--tx2)}
+.verdict b{color:var(--tx)}
+
+/* ---------- PLAYER CARD (FIFA-style) ---------- */
+.card-view{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:stretch;margin-bottom:26px}
+.stage{--ray:#f5c451;position:relative;min-height:660px;border-radius:22px;overflow:hidden;display:grid;place-items:center;isolation:isolate;border:1px solid rgba(255,255,255,.06);
+  background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--ray) 30%,#0b0f18) 0%,#080b12 55%,#04060a 100%);transition:background .6s}
+.rays{position:absolute;left:50%;top:44%;width:1400px;height:1400px;margin:-700px 0 0 -700px;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--ray) 45%,transparent) 0 2.5deg,transparent 2.5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 50%);mask:radial-gradient(circle,#000 0,transparent 50%);opacity:.32;animation:spin 70s linear infinite;z-index:-2}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spot{position:absolute;inset:0;background:radial-gradient(circle at 50% 44%,color-mix(in srgb,var(--ray) 55%,transparent),transparent 34%);filter:blur(24px);opacity:.55;z-index:-1;animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.3}}
+.particles{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.particles i{position:absolute;bottom:-10px;width:var(--s);height:var(--s);border-radius:50%;background:var(--ray);box-shadow:0 0 10px var(--ray);opacity:0;animation:floatUp linear infinite}
+@keyframes floatUp{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-700px);opacity:0}}
+.card3d{--rx:0deg;--ry:0deg;--hx:50%;--hy:50%;--holo:.4;position:relative;width:min(360px,72vw);aspect-ratio:360/520;transform:perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .5s cubic-bezier(.2,.8,.2,1);
+  filter:drop-shadow(0 30px 40px rgba(0,0,0,.55)) drop-shadow(0 0 34px color-mix(in srgb,var(--ray) 50%,transparent));animation:reveal 1s cubic-bezier(.2,.8,.2,1) both,idle 6s ease-in-out 1s infinite;cursor:grab}
+.card3d.tilting{transition:transform .08s linear;animation:none}
+@keyframes reveal{0%{transform:perspective(1100px) rotateY(-120deg) scale(.6);opacity:0}60%{opacity:1}100%{transform:perspective(1100px) rotateY(0) scale(1)}}
+@keyframes idle{0%,100%{transform:perspective(1100px) translateY(0) rotateY(0)}50%{transform:perspective(1100px) translateY(-10px) rotateY(5deg)}}
+.card-body svg{width:100%;height:100%;display:block}
+.holo,.sheen{position:absolute;inset:0;pointer-events:none;-webkit-mask:var(--shape) center/100% 100% no-repeat;mask:var(--shape) center/100% 100% no-repeat}
+.holo{background:linear-gradient(115deg,transparent 22%,rgba(255,0,170,.6) 36%,rgba(0,255,225,.6) 50%,rgba(255,235,0,.55) 64%,transparent 78%);background-size:260% 260%;background-position:var(--hx) var(--hy);mix-blend-mode:color-dodge;opacity:calc(var(--holo) * .45);transition:opacity .3s}
+.card3d.tilting .holo{opacity:var(--holo)}
+.sheen{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.7) 50%,transparent 58%);background-size:300% 100%;mix-blend-mode:overlay;animation:sheen 5s ease-in-out 1.2s infinite}
+@keyframes sheen{0%{background-position:120% 0}35%,100%{background-position:-20% 0}}
+.floor{position:absolute;left:50%;bottom:9%;width:300px;height:40px;margin-left:-150px;background:radial-gradient(ellipse,rgba(0,0,0,.65),transparent 70%);filter:blur(6px);z-index:-1}
+.stage-nav{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;color:#fff;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.stage .icon-btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#fff;font-size:18px;backdrop-filter:blur(6px)}
+.stage .icon-btn:hover{background:rgba(255,255,255,.16)}
+.stage-tag{position:absolute;top:18px;left:20px;color:rgba(255,255,255,.75);font-size:11px;font-weight:800;letter-spacing:3px}
+.card-ctrl{display:flex;flex-direction:column}
+.tier-badge{--c:var(--gold);display:flex;flex-direction:column;gap:3px;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.tier-badge b{font-size:17px;letter-spacing:.5px}
+.tier-badge span{font-size:12px;color:var(--tx2)}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.styles button{display:flex;align-items:center;gap:9px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12.5px;font-weight:600;color:var(--tx2);transition:.15s;text-align:left}
+.styles button:hover{color:var(--tx);border-color:var(--s4)}
+.styles button.on{border-color:var(--acc);color:var(--tx);box-shadow:0 0 0 1px var(--acc)}
+.styles i{width:20px;height:28px;flex-shrink:0;background:linear-gradient(135deg,var(--a),var(--b) 50%,var(--d));clip-path:polygon(22% 0,78% 0,100% 10%,100% 86%,50% 100%,0 86%,0 10%)}
+.ctrl-btns{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px}
+.gallery-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.gallery-head h3{margin:0;font-size:16px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.gcard{background:none;border:0;padding:6px;border-radius:14px;transition:transform .2s,background .2s;animation:cardIn .45s cubic-bezier(.2,.8,.2,1) backwards}
+.gallery.still .gcard{animation:none}
+.gcard:hover{transform:translateY(-5px) scale(1.03)}
+.gcard.on{background:var(--s2);box-shadow:0 0 0 2px var(--acc)}
+.gsvg{width:100%;display:block;filter:drop-shadow(0 8px 14px rgba(0,0,0,.3))}
+
+/* ---------- DRAWER ---------- */
+.scrim{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(3px);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--s1);border-left:1px solid var(--line);z-index:61;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.3)}
+.drawer.open{transform:none}
+.drawer-in{flex:1;overflow:auto;display:flex;flex-direction:column}
+.dh{display:flex;align-items:center;gap:14px;padding:22px 22px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--s1);z-index:2}
+.dh-info{flex:1;min-width:0}
+.dh-links{display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.av-edit{position:relative;background:none;border:0;padding:0;border-radius:50%;flex-shrink:0}
+.av-edit span{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.5);opacity:0;transition:.2s;font-size:18px;color:#fff}
+.av-edit:hover span{opacity:1}
+.dname{width:100%;background:none;border:0;border-bottom:1px dashed transparent;font-size:21px;font-weight:700;outline:none;padding:2px 0}
+.dname:hover,.dname:focus{border-bottom-color:var(--s4)}
+.dsec{padding:18px 22px;border-bottom:1px solid var(--line)}
+.dlabel{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--tx3);font-weight:700;margin-bottom:11px;display:flex;align-items:center;justify-content:space-between}
+.d-ovr{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.d-ovr b{font-size:48px;font-weight:800;line-height:1;color:var(--tc);letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+.d-ovr span{color:var(--tx3);font-weight:600}
+.d-ovr .link{margin-left:auto}
+.sliders{display:flex;flex-direction:column;gap:15px}
+textarea{width:100%;min-height:80px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;resize:vertical}
+textarea:focus{border-color:var(--acc2)}
+.df{display:flex;justify-content:space-between;padding:16px 22px;margin-top:auto;position:sticky;bottom:0;background:var(--s1);border-top:1px solid var(--line)}
+
+/* ---------- MODAL / TOAST ---------- */
+.modal{position:fixed;inset:0;z-index:80;background:var(--scrim);backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px;animation:fade .2s}
+.modal[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.modal-box{width:min(420px,100%);background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--sh);animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0;transform:scale(.95) translateY(10px)}}
+.modal-box h3{margin:0 0 4px;font-size:17px}
+.modal-box p{margin:0 0 14px;font-size:12.5px}
+.inp{width:100%;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+.inp:focus{border-color:var(--acc2);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc2) 15%,transparent)}
+.form-row{margin-bottom:12px}
+.form-row label{display:block;font-size:12px;color:var(--tx2);margin-bottom:6px;font-weight:600}
+.mf{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.stat-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;max-height:260px;overflow:auto}
+.stat-item{display:flex;align-items:center;justify-content:space-between;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px;font-weight:600}
+.add-row{display:flex;gap:8px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--s3);border:1px solid var(--s4);padding:11px 18px;border-radius:12px;font-weight:600;box-shadow:var(--sh);opacity:0;pointer-events:none;transition:.25s;z-index:100;display:flex;align-items:center;gap:9px}
+.toast::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.rate-card{grid-template-columns:1fr}.teams-wrap,.cmp-body,.card-view{grid-template-columns:1fr}}
+@media (max-width:820px){
+  body{grid-template-columns:1fr}
+  .side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:10px 12px;gap:10px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .brand{padding:0}.brand div{display:none}
+  .nav{flex-direction:row}.nav-label,.side-foot,.nav .new{display:none}
+  .nav button.on::before{display:none}
+  main{padding:20px 16px 50px}
+  .head{flex-wrap:wrap}
+  .rate-wrap{grid-template-columns:1fr}.rate-list{display:none}
+  .podium{gap:8px}
+  .cmp-pick{grid-template-columns:1fr}.vs{margin:auto}
+  .stage{min-height:560px}
+}
+</style>
 </head>
-
 <body>
-  <!-- Animated background -->
-  <div class="bg-grid"></div>
-  <div class="bg-glow bg-glow-1"></div>
-  <div class="bg-glow bg-glow-2"></div>
-
-  <header class="topbar">
-    <div class="logo">
-      <span class="logo-icon">⚽</span>
-      <div>
-        <h1>FOOTBALL RATING</h1>
-        <p class="subtitle">5v5 · Tactical Board</p>
-      </div>
+<aside class="side">
+  <div class="brand">
+    <div class="brand-logo">SR</div>
+    <div><b>Squad Rating</b><span>5v5 Football</span></div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="side-foot">
+    <div class="sync" id="sync"><i></i><span>ออฟไลน์ · เก็บในเครื่อง</span></div>
+    <div class="prog-card">
+      <div class="row"><span>ให้คะแนนแล้ว</span><b id="sideProg">0/0</b></div>
+      <div class="pbar"><i id="sideBar" style="width:0"></i></div>
     </div>
-
-    <nav class="tabs">
-      <button class="tab active" data-tab="field">
-        <span>🏟️</span> สนาม
-      </button>
-      <button class="tab" data-tab="summary">
-        <span>📊</span> สรุปทั้งหมด
-      </button>
-    </nav>
-
-    <div class="actions">
-      <button class="btn-ghost" id="btnUnlock" title="ปลดล็อคตำแหน่งการจัดวาง">🔓 Unlock</button>
-      <button class="btn-ghost" id="btnTheme" title="สลับโหมดสว่าง/มืด">☀️ Light</button>
-      <button class="btn-ghost" id="btnExport" title="Export JSON">⤓ Export</button>
-      <button class="btn-ghost" id="btnImport" title="Import JSON">⤒ Import</button>
-      <button class="btn-ghost btn-danger" id="btnReset" title="ล้างทั้งหมด">⟲ Reset</button>
-      <input type="file" id="fileInput" accept="application/json" hidden />
+    <div class="side-tools">
+      <button class="wide" id="btnStats">⚙ จัดการ Stat</button>
+      <button id="btnExport">⤓ Export</button>
+      <button id="btnImport">⤒ Import</button>
+      <a class="wide" href="field.html">🏟 เวอร์ชันสนาม (เดิม)</a>
+      <button class="wide danger" id="btnReset">รีเซ็ตเป็นรายชื่อเริ่มต้น</button>
     </div>
+    <input type="file" id="fileInput" accept="application/json" hidden>
+    <input type="file" id="imgInput" accept="image/*" hidden>
+  </div>
+</aside>
+
+<main>
+  <header class="head">
+    <div><h1 id="pageTitle"></h1><p id="pageSub"></p></div>
+    <div class="head-right"><div id="headActions"></div><button class="icon-btn" id="btnTheme" title="สลับโหมดสว่าง / มืด"></button></div>
   </header>
+  <section id="view"></section>
+</main>
 
-  <!-- ============ FIELD VIEW ============ -->
-  <main class="view view-field active" id="view-field">
-    <section class="pitch-wrap">
-      <div class="pitch" id="pitch">
-        <!-- Pitch markings -->
-        <div class="pitch-bg">
-          <div class="center-circle"></div>
-          <div class="center-line"></div>
-          <div class="center-dot"></div>
-          <div class="penalty-box left"></div>
-          <div class="penalty-box right"></div>
-          <div class="goal left"></div>
-          <div class="goal right"></div>
-        </div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"><div class="drawer-in" id="drawerIn"></div></aside>
+<div class="modal" id="modal" hidden><div class="modal-box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
 
-        <!-- Team A (Left half) -->
-        <div class="team team-a" data-team="A">
-          <div class="team-label">TEAM A</div>
-          <div class="slot" data-position="GK" data-team="A" data-index="0"></div>
-          <div class="slot" data-position="DEF" data-team="A" data-index="0"></div>
-          <div class="slot" data-position="DEF" data-team="A" data-index="1"></div>
-          <div class="slot" data-position="FWD" data-team="A" data-index="0"></div>
-          <div class="slot" data-position="FWD" data-team="A" data-index="1"></div>
-        </div>
-
-        <!-- Team B (Right half) -->
-        <div class="team team-b" data-team="B">
-          <div class="team-label">TEAM B</div>
-          <div class="slot" data-position="FWD" data-team="B" data-index="0"></div>
-          <div class="slot" data-position="FWD" data-team="B" data-index="1"></div>
-          <div class="slot" data-position="DEF" data-team="B" data-index="0"></div>
-          <div class="slot" data-position="DEF" data-team="B" data-index="1"></div>
-          <div class="slot" data-position="GK" data-team="B" data-index="0"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Bench -->
-    <section class="bench-wrap">
-      <div class="bench-header">
-        <h2>🪑 ตัวสำรอง <span class="bench-count" id="benchCount">0</span></h2>
-        <button class="btn-add" id="btnAddPlayer">＋ เพิ่มผู้เล่น</button>
-      </div>
-      <div class="bench" id="bench" data-bench="true"></div>
-    </section>
-  </main>
-
-  <!-- ============ SUMMARY VIEW ============ -->
-  <main class="view view-summary" id="view-summary">
-    <div class="summary-header">
-      <h2>📊 สรุป Rating ผู้เล่นทั้งหมด</h2>
-      <div class="summary-info" style="display: flex; gap: 12px; align-items: center;">
-        <span><span id="totalCount">0</span> คน · คลิกหัวตารางเพื่อ sort</span>
-        <button class="btn-ghost" id="btnToggleCols" style="padding: 4px 10px; font-size: 12px;">⚙️
-          เลือกคอลัมน์</button>
-      </div>
-    </div>
-    <div class="col-toggles" id="colToggles"
-      style="display: none; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;">
-      <!-- filled by JS -->
-    </div>
-    <div class="table-wrap">
-      <table class="summary-table" id="summaryTable">
-        <thead>
-          <tr id="summaryHead">
-            <!-- filled by JS -->
-          </tr>
-        </thead>
-        <tbody id="summaryBody"></tbody>
-      </table>
-    </div>
-  </main>
-
-  <!-- ============ PLAYER DETAIL MODAL ============ -->
-  <div class="modal-backdrop" id="modal" hidden>
-    <div class="modal-card" id="modalCard">
-      <button class="modal-close" id="modalClose">✕</button>
-
-      <div class="modal-top">
-        <div class="player-avatar-lg" id="modalAvatar" style="cursor: pointer;" title="คลิกเพื่อเปลี่ยนรูป">
-          <input type="file" id="modalImageInput" accept="image/*" hidden />
-          <img id="modalImg" src=""
-            style="display: none; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; position: absolute; z-index: 2;" />
-          <span id="modalInitials">??</span>
-          <div class="avatar-ring"></div>
-        </div>
-        <div class="modal-info">
-          <input type="text" class="modal-name" id="modalName" placeholder="ชื่อผู้เล่น" />
-          <div class="modal-pos-row">
-            <span class="badge" id="modalPosition">SUB</span>
-            <input type="number" step="0.1" min="0" max="10" class="badge badge-rating" id="modalOverall" value="0.0" style="border: none; outline: none; width: 48px; text-align: center; font-family: inherit; cursor: text;" title="พิมพ์แก้ Rating ได้เลย" />
-          </div>
-          <div class="stars" id="modalStars" data-key="rating"></div>
-        </div>
-      </div>
-
-      <div class="modal-stats">
-        <div class="section-title">
-          <h3>📈 Stats</h3>
-          <button class="btn-add-small" id="btnAddStat">＋ เพิ่ม Stat</button>
-        </div>
-        <div class="stats-list" id="statsList"></div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-danger" id="btnDeletePlayer">🗑️ ลบผู้เล่น</button>
-        <button class="btn-primary" id="btnSavePlayer">เสร็จแล้ว</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Add stat dialog -->
-  <div class="modal-backdrop small" id="addStatModal" hidden>
-    <div class="modal-card small">
-      <h3>เพิ่ม Stat ใหม่</h3>
-      <input type="text" id="newStatName" placeholder="เช่น Save, Dribbling, Heading..." />
-      <div class="modal-footer">
-        <button class="btn-ghost" id="cancelAddStat">ยกเลิก</button>
-        <button class="btn-primary" id="confirmAddStat">เพิ่ม</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Firebase (รอ Config จากผู้ใช้) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-
-    /* 
-    TODO: รอเอา config จาก Firebase Console มาใส่ตรงนี้
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      databaseURL: "https://YOUR_PROJECT_ID.firebaseio.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
-    
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    window.firebaseDB = { db, ref, set, onValue }; // ส่งต่อให้ app.js ใช้งาน
-    window.dispatchEvent(new Event('firebase-ready'));
-    */
-
-    const firebaseConfig = {
+<!-- Firebase realtime sync (same database as the original field version) -->
+<script type="module">
+  try {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js");
+    const { getDatabase, ref, set, update, onValue } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js");
+    const app = initializeApp({
       apiKey: "AIzaSyA13EW8n-VK5NiaqFw3RWf3o_Gk6XMIVsc",
       authDomain: "football-rating-794e7.firebaseapp.com",
       databaseURL: "https://football-rating-794e7-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -197,15 +478,965 @@
       messagingSenderId: "744220509434",
       appId: "1:744220509434:web:49e69dbbfe861d33743543",
       measurementId: "G-3JD4QNCKPC"
+    });
+    window.FB = { db: getDatabase(app), ref, set, update, onValue };
+    window.dispatchEvent(new Event('fb-ready'));
+  } catch (e) {
+    console.warn('Firebase unavailable — running offline', e);
+    window.dispatchEvent(new Event('fb-fail'));
+  }
+</script>
+
+<script>
+/* ================= DATA ================= */
+const KEY = 'squad-rating-pro-v2';
+const FB_PATH = 'football-rating/state';
+const BASE_STATS = ['Pace', 'Shooting', 'Passing', 'Defense'];
+const ROSTER = [
+  ['พี่มืด',1],['เก่ง',1],['ไอคอน',1],['หมิง',1],['เมก',1],['นน',1],['ไบร์ท',1],['ปอ',1],['โม',1],
+  ['บูมดินโญ่',1],['พู โย่ง',1],['โม F1',1],['ดอจ',1],['อีธาน',1],['โช',1],['กิต',1],['ตฤณ',0]
+];
+const POS = { ANY:'ทุกตำแหน่ง', GK:'โกล', DEF:'กองหลัง', FWD:'กองหน้า' };
+const POS_ORDER = { GK:0, DEF:1, FWD:2, ANY:3 };
+const TEAM_COLORS = ['#3ee0b0','#5b8cff','#f5c451','#ff6b7a'];
+const TEAM_NAMES = ['ทีม A','ทีม B','ทีม C','ทีม D'];
+const TEAM_EMOJI = ['🟢','🔵','🟡','🔴'];
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => 'p' + Math.random().toString(36).slice(2, 10);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const rand = n => Math.floor(Math.random() * n);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const num = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isFinite(n) ? n : null; };
+
+function newPlayer(name, stats, attending = true, pos = 'ANY') {
+  return { id: uid(), name, pos, rating: null, attending, note: '', image: null, cardStyle: 'auto',
+           team: null, position: 'SUB', index: null, stats: Object.fromEntries(stats.map(s => [s, 5])) };
+}
+function fresh() {
+  const stats = [...BASE_STATS];
+  return { v: 2, rosterMerged: true, stats, players: ROSTER.map(([n, a]) => newPlayer(n, stats, !!a)) };
+}
+function normalize(d) {
+  if (!d || typeof d !== 'object') return null;
+  const list = Array.isArray(d.players) ? d.players : (d.players && typeof d.players === 'object' ? Object.values(d.players) : null);
+  if (!list) return null;
+  let stats = Array.isArray(d.stats) ? d.stats.filter(Boolean).map(String) : null;
+  if (!stats) { const set = new Set(BASE_STATS); list.forEach(p => Object.keys(p?.stats || {}).forEach(k => set.add(k))); stats = [...set]; }
+  const players = list.filter(Boolean).map(p => {
+    const pos = ['GK','DEF','FWD','ANY'].includes(p.pos) ? p.pos : (['GK','DEF','FWD'].includes(p.position) ? p.position : 'ANY');
+    const st = {}; stats.forEach(s => { const v = num(p.stats?.[s]); st[s] = v == null ? 5 : clamp(v, 0, 10); });
+    const r = num(p.rating);
+    return { ...p, id: p.id || uid(), name: String(p.name || 'ไม่มีชื่อ'), pos, rating: r == null ? null : clamp(r, 0, 10),
+             attending: p.attending !== false, note: String(p.note || ''),
+             image: typeof p.image === 'string' && p.image.startsWith('data:image/') ? p.image : null,
+             cardStyle: CARD_STYLES[p.cardStyle] ? p.cardStyle : 'auto', stats: st };
+  });
+  return { v: 2, rosterMerged: !!d.rosterMerged, stats, players };
+}
+function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } }
+
+/* ================= CARD STYLES ================= */
+const CARD_STYLES = {
+  bronze:  { n:'Bronze',     c:['#6e3f1f','#d0955e','#7d4a28'], tx:'#2a1607', acc:'#e09a5c', holo:.15 },
+  silver:  { n:'Silver',     c:['#7f8a97','#f1f4f8','#8e99a6'], tx:'#1d2631', acc:'#d5dde8', holo:.2 },
+  gold:    { n:'Gold',       c:['#a87908','#f9e08a','#bf9122'], tx:'#2c1f02', acc:'#f5c451', holo:.28 },
+  rare:    { n:'Gold Rare',  c:['#7a5500','#ffe27a','#e0a500'], tx:'#241900', acc:'#ffd23a', holo:.5, stripes:true },
+  icon:    { n:'Icon',       c:['#d6cbaa','#fffdf4','#bba878'], tx:'#3a2d12', acc:'#c4a7ff', holo:.7, stripes:true, glow:true },
+  unrated: { n:'Unrated',    c:['#1b2130','#34405a','#121722'], tx:'#e9edf5', acc:'#5b8cff', holo:.18 },
+  neon:    { n:'Neon Night', c:['#090c2a','#2a1f7a','#04051a'], tx:'#eaf8ff', acc:'#00f0ff', holo:.65, stripes:true, glow:true },
+  inferno: { n:'Inferno',    c:['#140303','#9a1d0b','#ff7a18'], tx:'#fff4e8', acc:'#ff8a1f', holo:.5, stripes:true, glow:true },
+  ice:     { n:'Ice',        c:['#bfe3ff','#ffffff','#7ab8ec'], tx:'#0b2945', acc:'#5cc8ff', holo:.55 },
+  emerald: { n:'Emerald',    c:['#04221b','#0f6a53','#2fd3a3'], tx:'#ecfff8', acc:'#3ee0b0', holo:.5, stripes:true, glow:true },
+};
+const autoStyle = r => r == null ? 'unrated' : r >= 9 ? 'icon' : r >= 8 ? 'rare' : r >= 7 ? 'gold' : r >= 5.5 ? 'silver' : 'bronze';
+const styleOf = p => p.cardStyle && p.cardStyle !== 'auto' && CARD_STYLES[p.cardStyle] ? p.cardStyle : autoStyle(p.rating);
+const SHAPE = 'M40 0 L320 0 L360 40 L360 440 Q360 462 340 472 L190 516 Q180 519 170 516 L20 472 Q0 462 0 440 L0 40 Z';
+
+/* ================= STATE ================= */
+let state = load() || fresh();
+const getP = id => state.players.find(p => p.id === id);
+const statAvg = p => state.stats.length ? state.stats.reduce((a, s) => a + (p.stats[s] ?? 0), 0) / state.stats.length : 0;
+const score = p => p.rating ?? statAvg(p);
+const fmt = v => (v == null || isNaN(v)) ? '—' : (+v).toFixed(1);
+const tier = v => v == null ? 'none' : v >= 9 ? 'elite' : v >= 8 ? 'gold' : v >= 7 ? 'good' : v >= 5 ? 'mid' : 'low';
+const TIER_COLOR = { elite:'var(--elite)', gold:'var(--goldt)', good:'var(--good)', mid:'var(--mid)', low:'var(--low)', none:'var(--none)' };
+const rateColor = p => p.rating == null ? 'var(--mid)' : TIER_COLOR[tier(p.rating)];
+const hue = n => { let h = 0; for (const c of n) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+function mono(name) {
+  const f = w => { for (const ch of w) { if (/[เแโใไ]/.test(ch)) continue; return ch.toUpperCase(); } return w[0] || '?'; };
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return w.length ? f(w[0]) + (w[1] ? f(w[1]) : '') : '?';
+}
+const avatar = (p, size = '') => p.image
+  ? `<div class="av img ${size}" style="background-image:url('${p.image}')"></div>`
+  : `<div class="av ${size}" style="--h:${hue(p.name)}">${esc(mono(p.name))}</div>`;
+const posTag = p => `<span class="pos-tag pos-${p.pos}">${p.pos === 'ANY' ? 'ALL' : p.pos}</span>`;
+const short = s => /^[\x00-\x7F]+$/.test(s) ? (s.length <= 4 ? s : s.slice(0, 3)).toUpperCase() : s.slice(0, 3);
+function rankMap() {
+  const ranked = state.players.filter(p => p.rating != null).sort((a, b) => b.rating - a.rating), m = {};
+  ranked.forEach((p, i) => m[p.id] = i > 0 && p.rating === ranked[i - 1].rating ? m[ranked[i - 1].id] : i + 1);
+  return m;
+}
+
+/* ================= SYNC (localStorage + Firebase) ================= */
+let fbReady = false, lastSent = null, pushT = null;
+function canon(o) {
+  if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter(k => o[k] !== null && o[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}';
+  return JSON.stringify(o);
+}
+function snapshotSent() {
+  const clean = JSON.parse(JSON.stringify(state));
+  lastSent = { ids: state.players.map(p => p.id).join('|'), pj: clean.players.map(p => JSON.stringify(p)), sj: JSON.stringify(clean.stats), rm: !!clean.rosterMerged };
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); }
+  updateSide();
+  if (fbReady) { clearTimeout(pushT); setSync('saving'); pushT = setTimeout(push, 500); }
+}
+function push() {
+  const FB = window.FB; if (!FB) return;
+  const clean = JSON.parse(JSON.stringify(state));
+  const ids = state.players.map(p => p.id).join('|'), pj = clean.players.map(p => JSON.stringify(p)), sj = JSON.stringify(clean.stats);
+  const ok = () => setSync('on'), bad = e => { console.warn(e); setSync('err'); };
+  if (lastSent && lastSent.ids === ids) {
+    const upd = {};
+    pj.forEach((s, i) => { if (s !== lastSent.pj[i]) upd['players/' + i] = clean.players[i]; });
+    if (sj !== lastSent.sj) upd.stats = clean.stats;
+    if (!!clean.rosterMerged !== lastSent.rm) upd.rosterMerged = !!clean.rosterMerged;
+    if (Object.keys(upd).length) { upd.v = 2; FB.update(FB.ref(FB.db, FB_PATH), upd).then(ok, bad); } else ok();
+  } else {
+    FB.set(FB.ref(FB.db, FB_PATH), clean).then(ok, bad);
+  }
+  lastSent = { ids, pj, sj, rm: !!clean.rosterMerged };
+}
+function setSync(s) {
+  const el = $('#sync'); el.className = 'sync ' + s;
+  el.querySelector('span').textContent = { on:'ออนไลน์ · ซิงค์กับทุกคนแล้ว', saving:'กำลังบันทึก…', off:'ออฟไลน์ · เก็บในเครื่อง', err:'ซิงค์ไม่สำเร็จ' }[s];
+}
+function mergeRoster() {
+  if (state.rosterMerged) return false;
+  const key = n => n.replace(/\s+/g, '').toLowerCase();
+  const rosterKeys = new Set(ROSTER.map(([n]) => key(n)));
+  state.players.forEach(p => { if (!rosterKeys.has(key(p.name))) p.attending = false; });
+  ROSTER.forEach(([n, a]) => {
+    const p = state.players.find(x => key(x.name) === key(n));
+    if (p) p.attending = !!a; else state.players.push(newPlayer(n, state.stats, !!a));
+  });
+  state.rosterMerged = true;
+  return true;
+}
+window.addEventListener('fb-fail', () => setSync('off'));
+window.addEventListener('fb-ready', () => {
+  const FB = window.FB; fbReady = true; setSync('saving');
+  FB.onValue(FB.ref(FB.db, '.info/connected'), s => { if (!s.val()) setSync('off'); else if (!$('#sync').classList.contains('saving')) setSync('on'); });
+  FB.onValue(FB.ref(FB.db, FB_PATH), snap => {
+    const raw = snap.val();
+    if (!raw) { mergeRoster(); lastSent = null; push(); return; }
+    const d = normalize(raw); if (!d) return;
+    if (canon(d) === canon(state)) { snapshotSent(); setSync('on'); return; }
+    state = d; snapshotSent();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (mergeRoster()) save(); else setSync('on');
+    refreshFromRemote();
+  }, err => { console.warn(err); setSync('err'); });
+});
+function refreshFromRemote() {
+  if (ui.drawer && !getP(ui.drawer)) { closeDrawer(); return; }
+  const a = document.activeElement;
+  const typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)));
+  if (ui.drawer && !$('#drawer').contains(a)) renderDrawer();
+  if (!typing) render(true); else updateSide();
+}
+
+/* ================= THEME ================= */
+const THEME_ICON = {
+  dark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+  light: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+};
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('#btnTheme').innerHTML = THEME_ICON[t];
+  try { localStorage.setItem('squad-rating-theme', t); } catch {}
+}
+$('#btnTheme').addEventListener('click', e => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyTheme(next); return; }
+  const x = e.clientX, y = e.clientY, r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const t = document.startViewTransition(() => applyTheme(next));
+  t.ready.then(() => document.documentElement.animate(
+    { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+    { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' }));
+});
+
+/* ================= ICONS / NAV ================= */
+const ICON = {
+  dash:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  rate:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  card:'<path d="M7 2h10l3 3v12l-8 5-8-5V5z"/><circle cx="12" cy="9" r="2.5"/><line x1="9" y1="15" x2="15" y2="15"/>',
+  board:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  teams:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  compare:'<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+  search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+};
+const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+
+const ui = { view:'dash', q:'', pos:'ALL', onlyAtt:false, sort:'score', rateIdx:0, board:{ key:'rating', dir:'desc' },
+  teamCount:2, teamSize:5, sel:null, result:null, cmp:[null,null], drawer:null, cardId:null, cardScale:99 };
+const VIEWS = {
+  dash:   { label:'ภาพรวม', title:'ภาพรวมผู้เล่น', sub:'คะแนนและ stat ของทุกคนในก๊วน · คลิกการ์ดเพื่อแก้ไข' },
+  rate:   { label:'ให้คะแนน', title:'โหมดให้คะแนน', sub:'ไล่ให้คะแนนทีละคน · ใช้คีย์บอร์ดได้เร็วขึ้น' },
+  card:   { label:'การ์ดนักเตะ', title:'การ์ดนักเตะ', sub:'การ์ดสไตล์เกมฟุตบอล · แคปหน้าจอหรือดาวน์โหลดไปอวดได้เลย' },
+  board:  { label:'อันดับ', title:'อันดับ Rating', sub:'คลิกหัวคอลัมน์เพื่อเรียงลำดับ' },
+  teams:  { label:'จัดทีม', title:'จัดทีมอัตโนมัติ', sub:'แบ่งทีมให้สูสีที่สุดจาก rating ของแต่ละคน' },
+  compare:{ label:'เปรียบเทียบ', title:'เปรียบเทียบผู้เล่น', sub:'ดู stat แบบตัวต่อตัว' },
+};
+function buildNav() {
+  const unrated = state.players.filter(p => p.rating == null).length;
+  $('#nav').innerHTML = `<div class="nav-label">เมนู</div>` + Object.entries(VIEWS).map(([k, v]) =>
+    `<button data-view="${k}" class="${ui.view === k ? 'on' : ''}">${ic(k)}<span>${v.label}</span>${k === 'rate' && unrated ? `<span class="badge">${unrated}</span>` : ''}${k === 'card' ? '<span class="new">NEW</span>' : ''}</button>`).join('');
+}
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
+function updateSide() {
+  const n = state.players.length, r = state.players.filter(p => p.rating != null).length;
+  $('#sideProg').textContent = `${r}/${n}`;
+  $('#sideBar').style.width = (n ? r / n * 100 : 0) + '%';
+  buildNav();
+}
+function setView(v) { ui.view = v; render(); window.scrollTo({ top: 0 }); }
+function render(quiet) {
+  const V = VIEWS[ui.view];
+  $('#pageTitle').textContent = V.title;
+  $('#pageSub').textContent = V.sub;
+  $('#headActions').innerHTML = ui.view === 'dash' || ui.view === 'board' ? `<button class="btn primary" id="btnAdd">${ic('plus', 16)} เพิ่มผู้เล่น</button>` : '';
+  $('#btnAdd')?.addEventListener('click', openAddPlayer);
+  const view = $('#view');
+  if (!quiet) { view.className = ''; void view.offsetWidth; view.className = 'view-anim'; }
+  ({ dash: renderDash, rate: renderRate, card: renderCard, board: renderBoard, teams: renderTeams, compare: renderCompare })[ui.view]();
+  updateSide();
+}
+
+/* ================= COMPONENTS ================= */
+function starsEl(value, onChange, cls = '') {
+  const el = document.createElement('div');
+  el.className = 'stars ' + cls;
+  for (let i = 0; i < 10; i++) { const s = document.createElement('span'); s.className = 'st'; s.textContent = '★'; el.appendChild(s); }
+  const paint = v => [...el.children].forEach((s, i) => s.className = 'st' + (v >= i + 1 ? ' full' : v >= i + .5 ? ' half' : ''));
+  el._v = value; paint(value ?? 0);
+  el.set = v => { el._v = v; paint(v ?? 0); };
+  if (onChange) {
+    el.classList.add('edit');
+    const at = e => { const s = e.target.closest('.st'); if (!s) return null; const i = [...el.children].indexOf(s); const r = s.getBoundingClientRect(); return e.clientX - r.left < r.width / 2 ? i + .5 : i + 1; };
+    el.addEventListener('mousemove', e => { const v = at(e); if (v != null) paint(v); });
+    el.addEventListener('mouseleave', () => paint(el._v ?? 0));
+    el.addEventListener('click', e => { const v = at(e); if (v == null) return; el.set(v); onChange(v); });
+  }
+  return el;
+}
+function starsStatic(v) {
+  let h = '<div class="stars">';
+  for (let i = 0; i < 10; i++) h += `<span class="st${v >= i + 1 ? ' full' : v >= i + .5 ? ' half' : ''}">★</span>`;
+  return h + '</div>';
+}
+function radar(sets, size = 260, anim = true) {
+  const stats = state.stats, n = stats.length;
+  if (n < 3) return `<div class="radar-empty">ต้องมีอย่างน้อย 3 stat เพื่อแสดงกราฟเรดาร์</div>`;
+  const c = size / 2, R = size / 2 - 36;
+  const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * v / 10; return [c + r * Math.cos(a), c + r * Math.sin(a)]; };
+  let g = '';
+  for (let l = 2; l <= 10; l += 2) g += `<polygon class="rg" points="${stats.map((_, i) => pt(i, l).join(',')).join(' ')}"/>`;
+  stats.forEach((s, i) => {
+    const [x, y] = pt(i, 10); g += `<line class="ra" x1="${c}" y1="${c}" x2="${x}" y2="${y}"/>`;
+    const [lx, ly] = pt(i, 12.9); g += `<text class="rl" x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle">${esc(s)}</text>`;
+  });
+  sets.forEach((d, k) => {
+    const pts = stats.map((s, i) => pt(i, d.values[s] ?? 0));
+    g += `<g class="rs" style="--c:${d.color};animation-delay:${k * .12}s"><polygon points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</g>`;
+  });
+  return `<svg class="radar ${anim ? '' : 'noanim'}" viewBox="0 0 ${size} ${size}">${g}</svg>`;
+}
+function slidersHTML(p) {
+  return state.stats.map(s => { const v = p.stats[s] ?? 0;
+    return `<div class="sl t-${tier(v)}"><div class="sl-top"><span>${esc(s)}</span><b>${fmt(v)}</b></div>
+      <input type="range" min="0" max="10" step="0.5" value="${v}" data-stat="${esc(s)}" style="--p:${v * 10}%"></div>`; }).join('');
+}
+function bindSliders(box, p, onChange) {
+  box.addEventListener('input', e => {
+    const r = e.target; if (r.type !== 'range') return;
+    const v = +r.value, s = r.dataset.stat;
+    p.stats[s] = v; r.style.setProperty('--p', v * 10 + '%');
+    const sl = r.closest('.sl'); sl.className = 'sl t-' + tier(v); sl.querySelector('b').textContent = fmt(v);
+    save(); onChange && onChange();
+  });
+  box.addEventListener('change', e => { if (e.target.type === 'range') e.target.blur(); });
+}
+function countUp(el, to, d = 650, decimals = 1) {
+  if (!el) return;
+  if (to == null) { el.textContent = '—'; return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(decimals); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+/* ================= PHOTO ================= */
+function compressImage(file, max = 420) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', .82));
+      };
+      img.onerror = rej; img.src = fr.result;
     };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+function pickImage(p, after) {
+  const inp = $('#imgInput');
+  inp.onchange = async e => {
+    const f = e.target.files[0]; inp.value = ''; if (!f) return;
+    try { p.image = await compressImage(f); save(); toast('อัปเดตรูปแล้ว'); after && after(); }
+    catch { toast('อ่านไฟล์รูปไม่สำเร็จ'); }
+  };
+  inp.click();
+}
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    window.firebaseDB = { db, ref, set, onValue }; // ส่งต่อให้ app.js ใช้งาน
-    window.dispatchEvent(new Event('firebase-ready'));
-  </script>
+/* ================= DASHBOARD ================= */
+function renderDash() {
+  const ps = state.players, rated = ps.filter(p => p.rating != null);
+  const avg = rated.length ? rated.reduce((a, p) => a + p.rating, 0) / rated.length : null;
+  const top = [...rated].sort((a, b) => b.rating - a.rating)[0];
+  const un = ps.length - rated.length;
+  $('#view').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><span class="kl">ผู้เล่นทั้งหมด</span><b class="kv">${ps.length}</b><span class="ks">มาเล่น ${ps.filter(p => p.attending).length} คน</span></div>
+      <div class="kpi"><span class="kl">ให้คะแนนแล้ว</span><b class="kv">${rated.length}<small> / ${ps.length}</small></b><div class="pbar"><i style="width:${ps.length ? rated.length / ps.length * 100 : 0}%"></i></div></div>
+      <div class="kpi"><span class="kl">Rating เฉลี่ยของก๊วน</span><b class="kv" id="kAvg">—</b><span class="ks">คิดจากคนที่ให้คะแนนแล้ว</span></div>
+      <div class="kpi kpi-mvp"><span class="kl">🏆 Rating สูงสุด</span>
+        ${top ? `<div class="mvp-row">${avatar(top, 'sm')}<b>${esc(top.name)}</b><span class="num">${fmt(top.rating)}</span></div>` : `<span class="ks">ยังไม่มีข้อมูล</span>`}</div>
+    </div>
+    ${un ? `<div class="banner"><i class="dot"></i><span>ยังมี <b>${un} คน</b> ที่ยังไม่ได้ให้ Rating</span><button class="btn" id="goRate">เริ่มให้คะแนน →</button></div>` : ''}
+    <div class="toolbar">
+      <div class="search">${ic('search', 16)}<input id="q" placeholder="ค้นหาชื่อ…" value="${esc(ui.q)}"><kbd>/</kbd></div>
+      <div class="seg" id="posSeg">${[['ALL','ทั้งหมด'],['GK','GK'],['DEF','DEF'],['FWD','FWD'],['ANY','ALL-ROUND']].map(([k, l]) => `<button data-pos="${k}" class="${ui.pos === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <label class="switch"><input type="checkbox" id="onlyAtt" ${ui.onlyAtt ? 'checked' : ''}><span></span>เฉพาะคนที่มา</label>
+      <select id="sortSel">
+        <option value="score">เรียง: คะแนนสูง → ต่ำ</option>
+        <option value="low">เรียง: คะแนนต่ำ → สูง</option>
+        <option value="name">เรียง: ชื่อ</option>
+        <option value="unrated">เรียง: ยังไม่ให้คะแนนก่อน</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>`;
+  countUp($('#kAvg'), avg);
+  $('#sortSel').value = ui.sort;
+  $('#goRate')?.addEventListener('click', () => { ui.rateIdx = Math.max(0, state.players.findIndex(p => p.rating == null)); setView('rate'); });
+  $('#q').addEventListener('input', e => { ui.q = e.target.value; renderGrid(); });
+  $('#posSeg').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; ui.pos = b.dataset.pos; $$('#posSeg button').forEach(x => x.classList.toggle('on', x === b)); renderGrid(); });
+  $('#onlyAtt').addEventListener('change', e => { ui.onlyAtt = e.target.checked; renderGrid(); });
+  $('#sortSel').addEventListener('change', e => { ui.sort = e.target.value; renderGrid(); });
+  const grid = $('#grid');
+  grid.addEventListener('click', e => {
+    const a = e.target.closest('[data-att]');
+    if (a) { e.stopPropagation(); const p = getP(a.dataset.att); p.attending = !p.attending; save(); a.classList.toggle('on', p.attending); a.textContent = p.attending ? '✓' : '–'; a.closest('.pcard').classList.toggle('away', !p.attending); toast(`${p.name}: ${p.attending ? 'มาเล่น' : 'ไม่มา'}`); return; }
+    const c = e.target.closest('.pcard'); if (c) openDrawer(c.dataset.id);
+  });
+  grid.addEventListener('pointermove', e => {
+    const c = e.target.closest('.pcard'); if (!c) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    c.style.setProperty('--ry', ((x - .5) * 10) + 'deg'); c.style.setProperty('--rx', ((.5 - y) * 10) + 'deg');
+    c.style.setProperty('--mx', x * 100 + '%'); c.style.setProperty('--my', y * 100 + '%');
+  });
+  grid.addEventListener('pointerout', e => { const c = e.target.closest('.pcard'); if (c && !c.contains(e.relatedTarget)) { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); } });
+  renderGrid();
+}
+function renderGrid() {
+  const q = ui.q.trim().toLowerCase();
+  let ps = state.players.filter(p => (!q || p.name.toLowerCase().includes(q)) && (ui.pos === 'ALL' || p.pos === ui.pos) && (!ui.onlyAtt || p.attending));
+  const by = { score: (a, b) => score(b) - score(a), low: (a, b) => score(a) - score(b), name: (a, b) => a.name.localeCompare(b.name, 'th'),
+    unrated: (a, b) => (a.rating == null ? 0 : 1) - (b.rating == null ? 0 : 1) || score(b) - score(a) };
+  ps.sort(by[ui.sort]);
+  const grid = $('#grid');
+  if (!ps.length) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1">ไม่พบผู้เล่นที่ตรงกับเงื่อนไข</div>`; return; }
+  grid.innerHTML = ps.map((p, i) => `
+    <article class="pcard t-${tier(p.rating)} ${p.attending ? '' : 'away'}" data-id="${p.id}" style="animation-delay:${Math.min(i, 20) * .03}s">
+      <div class="pc-top">${avatar(p)}<div style="min-width:0;flex:1"><div class="pc-name">${esc(p.name)}</div><div class="pc-sub">${posTag(p)}</div></div>
+        <button class="att ${p.attending ? 'on' : ''}" data-att="${p.id}" title="สลับ มา/ไม่มา">${p.attending ? '✓' : '–'}</button></div>
+      <div class="pc-ovr">${p.rating == null ? `<b class="none">ยังไม่ให้คะแนน</b>` : `<b>${fmt(p.rating)}</b>`}${starsStatic(p.rating ?? 0)}</div>
+      ${state.stats.slice(0, 6).map(s => { const v = p.stats[s] ?? 0; return `<div class="ms"><span>${esc(short(s))}</span><i style="--w:${v * 10}%;--c:${TIER_COLOR[tier(v)]}"></i><b>${fmt(v)}</b></div>`; }).join('')}
+    </article>`).join('');
+}
 
-  <script src="app.js"></script>
+/* ================= RATE MODE ================= */
+function renderRate() {
+  const ps = state.players, V = $('#view');
+  if (!ps.length) { V.innerHTML = `<div class="empty">ยังไม่มีผู้เล่น</div>`; return; }
+  ui.rateIdx = clamp(ui.rateIdx, 0, ps.length - 1);
+  const p = ps[ui.rateIdx], rated = ps.filter(x => x.rating != null).length;
+  V.innerHTML = `
+  <div class="rate-wrap">
+    <aside class="rate-list" id="rList">${ps.map((x, i) => `<button class="rl-item ${i === ui.rateIdx ? 'on' : ''} t-${tier(x.rating)}" data-i="${i}">${avatar(x, 'sm')}<span>${esc(x.name)}</span><b class="${x.rating == null ? 'pending' : ''}">${x.rating == null ? 'รอ' : fmt(x.rating)}</b></button>`).join('')}</aside>
+    <section>
+      <div class="rate-progress"><div><b id="rDone">${rated}</b> / ${ps.length} คน</div><div class="pbar"><i id="rBar" style="width:${rated / ps.length * 100}%"></i></div></div>
+      <div class="rate-card t-${tier(p.rating)}" id="rCard">
+        <div class="rc-left">
+          <div class="rc-id">${avatar(p, 'xl')}<div><div class="counter">ผู้เล่น ${ui.rateIdx + 1} / ${ps.length}</div><h2>${esc(p.name)}</h2>
+            <div class="seg" id="rPos" style="margin-top:8px">${Object.entries(POS).map(([k, l]) => `<button data-pos="${k}" class="${p.pos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+          <div class="big-ovr"><b id="rOvr">—</b><span>/ 10</span></div>
+          <div id="rStars"></div>
+          <div class="hint">คลิกดาว (ครึ่งซ้าย = .5) · กด <kbd>1</kbd>–<kbd>9</kbd> หรือ <kbd>0</kbd> = 10 · <kbd>+</kbd> <kbd>−</kbd> ปรับทีละ 0.5 · <kbd>←</kbd> <kbd>→</kbd> เปลี่ยนคน
+            · <button class="link" id="rClear">ล้างคะแนน</button> · <button class="link" id="rCardBtn">ดูการ์ด →</button></div>
+        </div>
+        <div class="rc-right" id="rRadar">${radar([{ values: p.stats, color: rateColor(p) }])}</div>
+        <div class="rc-stats" id="rStats">${slidersHTML(p)}</div>
+      </div>
+      <div class="rate-nav">
+        <button class="btn" id="rPrev">← ก่อนหน้า</button>
+        <button class="btn" id="rSkip">ข้ามไปคนที่ยังไม่ให้คะแนน</button>
+        <button class="btn primary" id="rNext">ถัดไป →</button>
+      </div>
+    </section>
+  </div>`;
+  countUp($('#rOvr'), p.rating);
+  const st = starsEl(p.rating, v => rateSet(v), 'big'); $('#rStars').appendChild(st); ui._rStars = st;
+  $('#rList').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { ui.rateIdx = +b.dataset.i; renderRate(); } });
+  const on = $('#rList .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+  $('#rPos').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; p.pos = b.dataset.pos; save(); $$('#rPos button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#rClear').addEventListener('click', () => rateSet(null));
+  $('#rCardBtn').addEventListener('click', () => { ui.cardId = p.id; setView('card'); });
+  $('#rPrev').addEventListener('click', () => rateGo(-1));
+  $('#rNext').addEventListener('click', () => rateGo(1));
+  $('#rSkip').addEventListener('click', () => {
+    const n = ps.length; for (let k = 1; k <= n; k++) { const i = (ui.rateIdx + k) % n; if (ps[i].rating == null) { ui.rateIdx = i; renderRate(); return; } }
+    toast('ให้คะแนนครบทุกคนแล้ว 🎉');
+  });
+  bindSliders($('#rStats'), p, () => { $('#rRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false); });
+}
+function rateGo(d) { const n = state.players.length; ui.rateIdx = (ui.rateIdx + d + n) % n; renderRate(); }
+function rateSet(v) {
+  const p = state.players[ui.rateIdx]; if (!p) return;
+  p.rating = v == null ? null : clamp(Math.round(v * 2) / 2, 0, 10);
+  save();
+  const t = tier(p.rating);
+  const o = $('#rOvr'); o.textContent = fmt(p.rating); bump(o);
+  ui._rStars?.set(p.rating);
+  $('#rCard').className = 'rate-card t-' + t;
+  const li = $(`#rList [data-i="${ui.rateIdx}"]`);
+  if (li) { li.className = `rl-item on t-${t}`; const b = li.querySelector('b'); b.className = p.rating == null ? 'pending' : ''; b.textContent = p.rating == null ? 'รอ' : fmt(p.rating); }
+  const n = state.players.length, r = state.players.filter(x => x.rating != null).length;
+  $('#rDone').textContent = r; $('#rBar').style.width = r / n * 100 + '%';
+  $('#rRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false);
+}
+
+/* ================= FIFA-STYLE CARD ================= */
+let cardSeq = 0;
+const SVG_FONT = `font-family="Inter,'Noto Sans Thai','Segoe UI',Tahoma,Arial,sans-serif"`;
+function cardSVG(p, attrs = '', s99 = ui.cardScale === 99) {
+  const u = 'c' + (++cardSeq), st = CARD_STYLES[styleOf(p)], [c0, c1, c2] = st.c, tx = st.tx;
+  const ovr = p.rating == null ? '--' : s99 ? Math.round(p.rating * 10) : fmt(p.rating);
+  const sv = v => s99 ? Math.round((v ?? 0) * 10) : fmt(v);
+  const rk = rankMap()[p.id];
+  const thai = /[฀-๿]/.test(p.name), len = [...p.name].length;
+  const fs = len <= 6 ? 34 : len <= 9 ? 29 : len <= 12 ? 24 : 19;
+  const name = thai ? p.name : p.name.toUpperCase();
+  const stats = state.stats.slice(0, 6);
+  const rows = stats.map((s, i) => {
+    const col = i < 3 ? 0 : 1, y = 377 + (i % 3) * 34, vx = col ? 236 : 94, lx = col ? 244 : 102;
+    return `<text x="${vx}" y="${y}" text-anchor="end" font-size="23" font-weight="800">${sv(p.stats[s])}</text><text x="${lx}" y="${y}" font-size="17" font-weight="600" fill-opacity=".85">${esc(short(s))}</text>`;
+  }).join('');
+  const photo = p.image
+    ? `<image href="${p.image}" x="96" y="18" width="260" height="272" preserveAspectRatio="xMidYMid slice" mask="url(#${u}m)"/>`
+    : `<g fill="${tx}" fill-opacity=".17"><circle cx="228" cy="116" r="50"/><path d="M126 292 Q130 186 228 175 Q326 186 330 292 Z"/></g>`;
+  const ovrSize = String(ovr).length > 2 ? 48 : 60;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" ${attrs}>
+  <defs>
+    <clipPath id="${u}k"><path d="${SHAPE}"/></clipPath>
+    <linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset=".5" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+    <radialGradient id="${u}r" cx=".8" cy=".1" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+    <pattern id="${u}p" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="2.5" height="9" fill="${tx}" fill-opacity=".07"/></pattern>
+    <radialGradient id="${u}mg" cx=".5" cy=".42" r=".56"><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <mask id="${u}m"><rect x="96" y="18" width="260" height="272" fill="url(#${u}mg)"/></mask>
+    <filter id="${u}gl" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+  </defs>
+  <g clip-path="url(#${u}k)">
+    <rect width="360" height="520" fill="url(#${u}g)"/>
+    ${st.stripes ? `<rect width="360" height="520" fill="url(#${u}p)"/>` : ''}
+    <polygon points="190,0 360,0 360,250" fill="#fff" fill-opacity=".1"/>
+    <polygon points="0,30 150,0 0,280" fill="#000" fill-opacity=".07"/>
+    <polygon points="0,520 360,300 360,520" fill="#000" fill-opacity=".08"/>
+    <rect width="360" height="520" fill="url(#${u}r)"/>
+    ${photo}
+    <rect width="360" height="520" fill="url(#${u}b)"/>
+  </g>
+  <path d="${SHAPE}" fill="none" stroke="${tx}" stroke-opacity=".35" stroke-width="3"/>
+  ${st.glow ? `<path d="${SHAPE}" transform="translate(9 9) scale(.95 .96538)" fill="none" stroke="${st.acc}" stroke-width="4" filter="url(#${u}gl)"/>` : ''}
+  <path d="${SHAPE}" transform="translate(9 9) scale(.95 .96538)" fill="none" stroke="${st.acc}" stroke-opacity=".9" stroke-width="1.5"/>
+  <g ${SVG_FONT} fill="${tx}">
+    <text class="ovr-num" x="64" y="98" text-anchor="middle" font-size="${ovrSize}" font-weight="900" letter-spacing="-1">${ovr}</text>
+    <text x="64" y="130" text-anchor="middle" font-size="21" font-weight="700" letter-spacing="1">${p.pos === 'ANY' ? 'ALL' : p.pos}</text>
+    <line x1="40" y1="146" x2="88" y2="146" stroke="${tx}" stroke-opacity=".4"/>
+    <path d="M50 158 h28 v14 q0 14 -14 21 q-14 -7 -14 -21 z" fill="${tx}" fill-opacity=".14" stroke="${tx}" stroke-opacity=".4"/>
+    <text x="64" y="178" text-anchor="middle" font-size="10" font-weight="900" letter-spacing=".5">SR</text>
+    <line x1="40" y1="206" x2="88" y2="206" stroke="${tx}" stroke-opacity=".4"/>
+    ${rk ? `<text x="64" y="230" text-anchor="middle" font-size="15" font-weight="800" fill-opacity=".85">#${rk}</text>` : ''}
+    <text x="180" y="318" text-anchor="middle" font-size="${fs}" font-weight="900" letter-spacing="${thai ? 0 : 1.5}">${esc(name)}</text>
+    <line x1="46" y1="336" x2="314" y2="336" stroke="${tx}" stroke-opacity=".35"/>
+    <line x1="180" y1="350" x2="180" y2="452" stroke="${tx}" stroke-opacity=".3"/>
+    ${rows}
+    <text x="180" y="482" text-anchor="middle" font-size="9" font-weight="800" letter-spacing="3" fill-opacity=".55">SQUAD RATING · 5v5</text>
+  </g>
+</svg>`;
+}
+function posterSVG(p) {
+  const st = CARD_STYLES[styleOf(p)], acc = st.acc, rk = rankMap()[p.id], n = state.players.length, s99 = ui.cardScale === 99;
+  const best = state.stats.length ? [...state.stats].sort((a, b) => (p.stats[b] ?? 0) - (p.stats[a] ?? 0))[0] : null;
+  const date = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  const thai = /[฀-๿]/.test(p.name);
+  const ray = i => { const a1 = (i * 15 - 1.6) * Math.PI / 180, a2 = (i * 15 + 1.6) * Math.PI / 180;
+    return `<polygon points="540,560 ${540 + 1500 * Math.cos(a1)},${560 + 1500 * Math.sin(a1)} ${540 + 1500 * Math.cos(a2)},${560 + 1500 * Math.sin(a2)}"/>`; };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+  <defs>
+    <radialGradient id="pbg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="${acc}" stop-opacity=".55"/><stop offset=".55" stop-color="${acc}" stop-opacity=".08"/><stop offset="1" stop-color="${acc}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pray" cx=".5" cy=".415" r=".6"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <mask id="prm"><rect width="1080" height="1350" fill="url(#pray)"/></mask>
+    <filter id="pblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+  </defs>
+  <rect width="1080" height="1350" fill="#06080d"/>
+  <rect width="1080" height="1350" fill="url(#pbg)"/>
+  <g mask="url(#prm)" fill="${acc}" fill-opacity=".14">${Array.from({ length: 24 }, (_, i) => ray(i)).join('')}</g>
+  <text x="540" y="420" text-anchor="middle" ${SVG_FONT} font-size="260" font-weight="900" fill="#fff" fill-opacity=".05">${esc(thai ? p.name : p.name.toUpperCase())}</text>
+  <g ${SVG_FONT} fill="#fff">
+    <text x="80" y="102" font-size="30" font-weight="900" letter-spacing="8">SQUAD RATING</text>
+    <text x="80" y="140" font-size="19" font-weight="600" fill-opacity=".5" letter-spacing="4">5v5 FOOTBALL · PLAYER CARD</text>
+    <text x="1000" y="102" text-anchor="end" font-size="22" font-weight="900" fill="${acc}" letter-spacing="4">${esc(st.n.toUpperCase())}</text>
+  </g>
+  <ellipse cx="540" cy="1078" rx="300" ry="34" fill="#000" fill-opacity=".7" filter="url(#pblur)"/>
+  <path d="${SHAPE}" transform="translate(234 172) scale(1.7)" fill="${acc}" fill-opacity=".55" filter="url(#pblur)"/>
+  ${cardSVG(p, 'x="234" y="172" width="612" height="884"', s99)}
+  <g ${SVG_FONT} fill="#fff">
+    <text x="130" y="1168" font-size="20" font-weight="700" fill-opacity=".55" letter-spacing="4">OVERALL</text>
+    <text x="130" y="1236" font-size="62" font-weight="900">${p.rating == null ? '—' : fmt(p.rating)}<tspan font-size="26" fill-opacity=".5"> /10</tspan></text>
+    <text x="540" y="1168" text-anchor="middle" font-size="20" font-weight="700" fill-opacity=".55" letter-spacing="2">อันดับในก๊วน</text>
+    <text x="540" y="1236" text-anchor="middle" font-size="62" font-weight="900">${rk ? '#' + rk : '—'}<tspan font-size="26" fill-opacity=".5"> /${n}</tspan></text>
+    <text x="950" y="1168" text-anchor="end" font-size="20" font-weight="700" fill-opacity=".55" letter-spacing="2">จุดเด่น</text>
+    <text x="950" y="1236" text-anchor="end" font-size="54" font-weight="900" fill="${acc}">${best ? esc(short(best)) + ' ' + (s99 ? Math.round((p.stats[best] ?? 0) * 10) : fmt(p.stats[best])) : '—'}</text>
+    <text x="540" y="1312" text-anchor="middle" font-size="17" font-weight="600" fill-opacity=".35" letter-spacing="3">SQUAD RATING · ${esc(date)}</text>
+  </g>
+</svg>`;
+}
+async function exportSVG(svg, w, h, scale, filename) {
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode().catch(() => new Promise((res, rej) => { img.onload = res; img.onerror = rej; }));
+  const c = document.createElement('canvas'); c.width = w * scale; c.height = h * scale;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], filename, { type: 'image/png' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function renderCard() {
+  const V = $('#view');
+  const ps = [...state.players].sort((a, b) => score(b) - score(a));
+  if (!ps.length) { V.innerHTML = `<div class="empty">ยังไม่มีผู้เล่น</div>`; return; }
+  if (!getP(ui.cardId)) ui.cardId = ps[0].id;
+  const p = getP(ui.cardId), sk = styleOf(p), st = CARD_STYLES[sk], idx = ps.indexOf(p);
+  const still = ui._cardSwitch; ui._cardSwitch = false;
+  const styleBtn = k => { const s = k === 'auto' ? CARD_STYLES[autoStyle(p.rating)] : CARD_STYLES[k];
+    return `<button data-s="${k}" class="${(p.cardStyle || 'auto') === k ? 'on' : ''}" style="--a:${s.c[0]};--b:${s.c[1]};--d:${s.c[2]}"><i></i>${k === 'auto' ? 'อัตโนมัติ (' + s.n + ')' : s.n}</button>`; };
+  V.innerHTML = `
+  <div class="card-view">
+    <section class="stage" id="stage" style="--ray:${st.acc}">
+      <div class="rays"></div><div class="spot"></div>
+      <div class="particles">${Array.from({ length: 22 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(-Math.random() * 10).toFixed(1)}s;animation-duration:${(6 + Math.random() * 7).toFixed(1)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px"></i>`).join('')}</div>
+      <div class="stage-tag">${esc(st.n.toUpperCase())}</div>
+      <div class="card3d" id="card3d" style="--holo:${st.holo}"><div class="card-body">${cardSVG(p)}</div><div class="holo"></div><div class="sheen"></div></div>
+      <div class="floor"></div>
+      <div class="stage-nav"><button class="icon-btn" id="cPrev" title="คนก่อนหน้า">‹</button><span>${idx + 1} / ${ps.length}</span><button class="icon-btn" id="cNext" title="คนถัดไป">›</button></div>
+    </section>
+    <aside class="panel card-ctrl">
+      <div class="field"><label>ผู้เล่น</label><select id="cSel">${ps.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)} · ${fmt(x.rating)}</option>`).join('')}</select></div>
+      <div class="tier-badge" style="--c:${st.acc}"><b>${esc(st.n)}</b><span>${p.rating == null ? 'ยังไม่ให้คะแนน — ไปให้คะแนนก่อนเพื่อปลดล็อกระดับการ์ด' : `OVR ${Math.round(p.rating * 10)} · ${fmt(p.rating)} / 10${rankMap()[p.id] ? ' · อันดับ #' + rankMap()[p.id] : ''}`}</span></div>
+      <div class="field"><label>สไตล์การ์ด</label>
+        <div class="styles" id="cStyles">${['auto', 'neon', 'inferno', 'ice', 'emerald', 'icon'].map(styleBtn).join('')}</div>
+        <div class="small muted">อัตโนมัติ: Bronze → Silver 5.5+ → Gold 7+ → Gold Rare 8+ → Icon 9+</div></div>
+      <div class="field"><label>ตัวเลขบนการ์ด</label><div class="seg" id="cScale"><button data-n="99" class="${ui.cardScale === 99 ? 'on' : ''}">สเกล 99 (แบบเกม)</button><button data-n="10" class="${ui.cardScale === 10 ? 'on' : ''}">สเกล 10</button></div></div>
+      <div class="ctrl-btns">
+        <button class="btn primary block" id="cDl">⤓ ดาวน์โหลดการ์ด (PNG)</button>
+        <button class="btn block" id="cPoster">🖼 ดาวน์โหลดแบบโพสต์ 1080×1350</button>
+        <button class="btn block" id="cPhoto">📷 ${p.image ? 'เปลี่ยนรูปผู้เล่น' : 'อัปโหลดรูปผู้เล่น'}</button>
+        <button class="btn block" id="cEdit">✎ แก้ไขคะแนน / stat</button>
+      </div>
+      <div class="hint">ขยับเมาส์บนการ์ดเพื่อเอียงดูเงาโฮโลแกรม · กด <kbd>←</kbd> <kbd>→</kbd> เปลี่ยนคน · สไตล์ที่เลือกจะบันทึกไว้กับผู้เล่นคนนั้น</div>
+    </aside>
+  </div>
+  <div class="gallery-head"><h3>แกลเลอรีการ์ด</h3><span class="muted small">${ps.length} ใบ · เรียงตามคะแนน</span></div>
+  <div class="gallery ${still ? 'still' : ''}" id="gallery">${ps.map((x, i) => `<button class="gcard ${x.id === p.id ? 'on' : ''}" data-id="${x.id}" style="animation-delay:${Math.min(i, 20) * .03}s" title="${esc(x.name)}">${cardSVG(x, 'class="gsvg"')}</button>`).join('')}</div>`;
+
+  // count-up on the big card
+  const t = $('#card3d .ovr-num');
+  if (t && p.rating != null) { const to = ui.cardScale === 99 ? Math.round(p.rating * 10) : p.rating; t.textContent = '0'; setTimeout(() => countUp(t, to, 900, ui.cardScale === 99 ? 0 : 1), 350); }
+
+  const go = id => { ui.cardId = id; ui._cardSwitch = true; renderCard(); };
+  $('#cPrev').addEventListener('click', () => go(ps[(idx - 1 + ps.length) % ps.length].id));
+  $('#cNext').addEventListener('click', () => go(ps[(idx + 1) % ps.length].id));
+  $('#cSel').addEventListener('change', e => go(e.target.value));
+  $('#gallery').addEventListener('click', e => { const b = e.target.closest('.gcard'); if (b) { go(b.dataset.id); $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+  $('#cStyles').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; p.cardStyle = b.dataset.s; save(); go(p.id); });
+  $('#cScale').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; ui.cardScale = +b.dataset.n; go(p.id); });
+  $('#cPhoto').addEventListener('click', () => pickImage(p, () => go(p.id)));
+  $('#cEdit').addEventListener('click', () => openDrawer(p.id));
+  const fname = s => `${s}-${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
+  $('#cDl').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(cardSVG(p, 'width="360" height="520"'), 360, 520, 3, fname('card')); toast('ดาวน์โหลดการ์ดแล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
+  $('#cPoster').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await exportSVG(posterSVG(p), 1080, 1350, 1, fname('poster')); toast('ดาวน์โหลดโพสต์แล้ว'); } catch (err) { console.warn(err); toast('สร้างรูปไม่สำเร็จ'); } b.disabled = false; });
+
+  // 3D tilt + holo
+  const stage = $('#stage'), card = $('#card3d');
+  stage.addEventListener('pointermove', e => {
+    const r = card.getBoundingClientRect();
+    const x = clamp((e.clientX - r.left) / r.width, 0, 1), y = clamp((e.clientY - r.top) / r.height, 0, 1);
+    card.classList.add('tilting');
+    card.style.setProperty('--rx', ((.5 - y) * 22).toFixed(2) + 'deg');
+    card.style.setProperty('--ry', ((x - .5) * 28).toFixed(2) + 'deg');
+    card.style.setProperty('--hx', (x * 100).toFixed(1) + '%');
+    card.style.setProperty('--hy', (y * 100).toFixed(1) + '%');
+  });
+  stage.addEventListener('pointerleave', () => { card.classList.remove('tilting'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+}
+
+/* ================= LEADERBOARD ================= */
+function renderBoard() {
+  const rm = rankMap(), ps = state.players;
+  const top = ps.filter(p => p.rating != null).sort((a, b) => b.rating - a.rating).slice(0, 3);
+  const pod = (p, n) => p ? `<div class="pod p${n} t-${tier(p.rating)}" data-id="${p.id}"><span class="medal">#${n}</span>${avatar(p, n === 1 ? 'xl' : 'lg')}<div class="nm">${esc(p.name)}</div><div class="sc">${fmt(p.rating)}</div>${starsStatic(p.rating)}</div>`
+    : `<div class="pod p${n} ghost"><span class="medal">#${n}</span><div class="av lg" style="filter:grayscale(1)">?</div><div class="nm">—</div></div>`;
+  const cols = [{ k:'rank', l:'#' }, { k:'name', l:'ผู้เล่น' }, { k:'pos', l:'ตำแหน่ง' }, { k:'att', l:'สถานะ' },
+    { k:'rating', l:'Rating' }, { k:'avg', l:'Stat เฉลี่ย' }, ...state.stats.map(s => ({ k:'s:' + s, l:s }))];
+  const val = (p, k) => k === 'rank' ? (rm[p.id] ?? null) : k === 'name' ? p.name : k === 'pos' ? POS_ORDER[p.pos] : k === 'att' ? (p.attending ? 1 : 0)
+    : k === 'rating' ? p.rating : k === 'avg' ? statAvg(p) : k.startsWith('s:') ? (p.stats[k.slice(2)] ?? null) : null;
+  const { key, dir } = ui.board;
+  const rows = [...ps].sort((a, b) => {
+    const va = val(a, key), vb = val(b, key);
+    if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1;
+    const c = typeof va === 'string' ? va.localeCompare(vb, 'th') : va - vb;
+    return dir === 'asc' ? c : -c;
+  });
+  const mean = f => { const v = ps.map(f).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  $('#view').innerHTML = `
+    <div class="podium">${pod(top[1], 2)}${pod(top[0], 1)}${pod(top[2], 3)}</div>
+    <div class="table-wrap"><table>
+      <thead><tr>${cols.map(c => `<th data-k="${esc(c.k)}" class="${key === c.k ? 'sorted ' + dir : ''}">${esc(c.l)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((p, i) => { const r = rm[p.id]; return `<tr data-id="${p.id}" style="animation-delay:${Math.min(i, 20) * .02}s">
+        <td><span class="rank ${r && r <= 3 ? 'r' + r : ''}">${r ?? '–'}</span></td>
+        <td><div class="who">${avatar(p, 'sm')}${esc(p.name)}</div></td>
+        <td>${posTag(p)}</td>
+        <td><span class="dotst ${p.attending ? 'on' : ''}">${p.attending ? 'มา' : 'ไม่มา'}</span></td>
+        <td><div class="rbar t-${tier(p.rating)}"><b>${fmt(p.rating)}</b><i style="--w:${(p.rating ?? 0) * 10}%"></i></div></td>
+        <td class="cell-t t-${tier(statAvg(p))}">${fmt(statAvg(p))}</td>
+        ${state.stats.map(s => `<td class="cell-t t-${tier(p.stats[s])}">${fmt(p.stats[s])}</td>`).join('')}
+      </tr>`; }).join('')}</tbody>
+      <tfoot><tr><td></td><td>ค่าเฉลี่ยก๊วน</td><td></td><td></td><td>${fmt(mean(p => p.rating))}</td><td>${fmt(mean(statAvg))}</td>${state.stats.map(s => `<td>${fmt(mean(p => p.stats[s]))}</td>`).join('')}</tr></tfoot>
+    </table></div>`;
+  $('#view thead').addEventListener('click', e => {
+    const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k;
+    if (ui.board.key === k) ui.board.dir = ui.board.dir === 'asc' ? 'desc' : 'asc';
+    else ui.board = { key: k, dir: (k === 'name' || k === 'pos' || k === 'rank') ? 'asc' : 'desc' };
+    renderBoard();
+  });
+  $('#view tbody').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) openDrawer(tr.dataset.id); });
+  $$('.pod[data-id]').forEach(el => el.addEventListener('click', () => { ui.cardId = el.dataset.id; setView('card'); }));
+}
+
+/* ================= TEAMS ================= */
+function renderTeams() {
+  if (!ui.sel) ui.sel = new Set(state.players.filter(p => p.attending).map(p => p.id));
+  const ps = [...state.players].sort((a, b) => (b.attending - a.attending) || score(b) - score(a));
+  $('#view').innerHTML = `
+  <div class="teams-wrap">
+    <section class="panel">
+      <h3>ตั้งค่าการจัดทีม</h3>
+      <div class="field"><label>จำนวนทีม</label><div class="seg" id="tCount">${[2, 3, 4].map(n => `<button data-n="${n}" class="${ui.teamCount === n ? 'on' : ''}">${n} ทีม</button>`).join('')}</div></div>
+      <div class="field"><label>คนต่อทีม</label><div class="seg" id="tSize">${[4, 5, 6, 7].map(n => `<button data-n="${n}" class="${ui.teamSize === n ? 'on' : ''}">${n} คน</button>`).join('')}</div></div>
+      <div class="field"><label>ผู้เล่นที่ลงชื่อ · <button class="link" id="selAtt">เฉพาะคนที่มา</button><button class="link" id="selAll">ทั้งหมด</button><button class="link" id="selNone">ล้าง</button></label>
+        <div class="chips" id="chips">${ps.map(p => `<button class="chip ${ui.sel.has(p.id) ? 'on' : ''}" data-id="${p.id}">${avatar(p, 'xs')}${esc(p.name)}<b>${fmt(score(p))}</b></button>`).join('')}</div></div>
+      <div class="tb-sum" id="tbSum"></div>
+      <button class="btn primary block" id="tGo">⚡ จัดทีมให้สมดุล</button>
+    </section>
+    <section id="tRes"></section>
+  </div>`;
+  const sum = () => {
+    const n = ui.sel.size, cap = ui.teamCount * ui.teamSize, play = Math.min(n, cap);
+    $('#tbSum').innerHTML = `เลือกแล้ว <b>${n} คน</b> → ลงเล่น <b>${play}</b> คน${n > cap ? ` · สำรอง <b>${n - cap}</b> คน (สุ่ม)` : ''}${n < cap && n ? ` · ยังขาดอีก <b>${cap - n}</b> คนถ้าจะให้ครบทีม` : ''}<br><span class="small">คนที่ยังไม่มี Rating จะใช้ค่าเฉลี่ย stat แทน</span>`;
+  };
+  sum();
+  const seg = (id, key) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; ui[key] = +b.dataset.n; $$(id + ' button').forEach(x => x.classList.toggle('on', x === b)); sum(); });
+  seg('#tCount', 'teamCount'); seg('#tSize', 'teamSize');
+  $('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; const id = c.dataset.id; ui.sel.has(id) ? ui.sel.delete(id) : ui.sel.add(id); c.classList.toggle('on'); sum(); });
+  const setSel = f => { ui.sel = new Set(state.players.filter(f).map(p => p.id)); $$('#chips .chip').forEach(c => c.classList.toggle('on', ui.sel.has(c.dataset.id))); sum(); };
+  $('#selAtt').addEventListener('click', () => setSel(p => p.attending));
+  $('#selAll').addEventListener('click', () => setSel(() => true));
+  $('#selNone').addEventListener('click', () => setSel(() => false));
+  $('#tGo').addEventListener('click', buildTeams);
+  renderTeamResult();
+}
+function buildTeams() {
+  const k = ui.teamCount, size = ui.teamSize;
+  const pool = shuffle(state.players.filter(p => ui.sel.has(p.id)));
+  if (pool.length < k) { toast(`ต้องเลือกอย่างน้อย ${k} คน`); return; }
+  const m = Math.min(pool.length, k * size), starters = pool.slice(0, m), subs = pool.slice(m);
+  const sizes = Array.from({ length: k }, (_, i) => Math.floor(m / k) + (i < m % k ? 1 : 0));
+  const keyed = starters.map(p => ({ p, s: score(p), n: score(p) + (Math.random() - .5) * .8 })).sort((a, b) => b.n - a.n);
+  const teams = sizes.map(() => []);
+  let t = 0, dir = 1;
+  const step = () => { t += dir; if (t >= k) { t = k - 1; dir = -1; } else if (t < 0) { t = 0; dir = 1; } };
+  for (const x of keyed) { let g = 0; while (teams[t].length >= sizes[t] && g++ < k * 3) step(); teams[t].push(x); step(); }
+  const gk = starters.filter(p => p.pos === 'GK').length;
+  const cost = ts => {
+    const avgs = ts.map(T => T.reduce((a, x) => a + x.s, 0) / (T.length || 1)), mean = avgs.reduce((a, b) => a + b, 0) / k;
+    let c = avgs.reduce((a, v) => a + (v - mean) ** 2, 0);
+    if (gk >= k) c += ts.filter(T => !T.some(x => x.p.pos === 'GK')).length * 5;
+    else c += ts.filter(T => T.filter(x => x.p.pos === 'GK').length > 1).length * 5;
+    return c;
+  };
+  let cur = cost(teams);
+  for (let it = 0; it < 5000; it++) {
+    const a = rand(k), b = rand(k); if (a === b) continue;
+    const i = rand(teams[a].length), j = rand(teams[b].length);
+    [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
+    const c = cost(teams);
+    if (c < cur - 1e-9 || (c <= cur + 1e-9 && Math.random() < .3)) cur = c;
+    else [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
+  }
+  ui.result = { teams: teams.map(T => T.sort((a, b) => POS_ORDER[a.p.pos] - POS_ORDER[b.p.pos] || b.s - a.s).map(x => x.p.id)), subs: subs.map(p => p.id) };
+  renderTeamResult();
+  toast('จัดทีมเรียบร้อย');
+}
+function renderTeamResult() {
+  const box = $('#tRes'); if (!box) return;
+  const R = ui.result;
+  if (!R) { box.innerHTML = `<div class="placeholder"><div><div class="big">⚽</div><b style="color:var(--tx2)">ยังไม่ได้จัดทีม</b><p class="small">เลือกผู้เล่นทางซ้าย แล้วกด “จัดทีมให้สมดุล”<br>ระบบจะลองสลับหลายพันแบบ แล้วเลือกแบบที่ค่าเฉลี่ยแต่ละทีมใกล้กันที่สุด</p></div></div>`; return; }
+  const teams = R.teams.map(ids => ids.map(getP).filter(Boolean));
+  const avgs = teams.map(T => T.length ? T.reduce((a, p) => a + score(p), 0) / T.length : 0);
+  const diff = Math.max(...avgs) - Math.min(...avgs);
+  const [lbl, col] = diff < .25 ? ['สูสีมาก', 'var(--acc)'] : diff < .6 ? ['สมดุลดี', 'var(--acc)'] : diff < 1 ? ['พอใช้', 'var(--gold)'] : ['ต่างกันค่อนข้างมาก', 'var(--red)'];
+  const subs = R.subs.map(getP).filter(Boolean);
+  box.innerHTML = `
+    <div class="tres-head">
+      <div class="balance"><span class="small muted">ความสมดุล</span><div class="pbar"><i style="width:${clamp(100 - diff * 60, 6, 100)}%;background:${col}"></i></div><b style="color:${col}">${lbl} · ต่าง ${diff.toFixed(2)}</b></div>
+      <button class="btn" id="tAgain">🔀 สุ่มใหม่</button>
+      <button class="btn" id="tCopy">📋 คัดลอกส่งไลน์</button>
+    </div>
+    <div class="teams-grid">${teams.map((T, i) => `
+      <div class="team" style="--tcol:${TEAM_COLORS[i]};animation-delay:${i * .08}s">
+        <div class="team-h"><h4>${TEAM_NAMES[i]}</h4><div class="avg"><b>${avgs[i].toFixed(2)}</b><small>เฉลี่ย · รวม ${T.reduce((a, p) => a + score(p), 0).toFixed(1)}</small></div></div>
+        <ul>${T.map((p, j) => `<li data-id="${p.id}" class="t-${tier(score(p))}" style="animation-delay:${i * .08 + j * .04}s">${avatar(p, 'sm')}<span>${esc(p.name)}</span>${posTag(p)}<b>${fmt(score(p))}</b></li>`).join('')}</ul>
+      </div>`).join('')}</div>
+    ${subs.length ? `<div class="subs"><b>สำรอง</b>${subs.map(p => `<span class="chip on">${avatar(p, 'xs')}${esc(p.name)}<b>${fmt(score(p))}</b></span>`).join('')}</div>` : ''}`;
+  $('#tAgain').addEventListener('click', buildTeams);
+  $('#tCopy').addEventListener('click', () => {
+    let txt = `⚽ จัดทีม ${ui.teamCount} ทีม\n`;
+    teams.forEach((T, i) => { txt += `\n${TEAM_EMOJI[i]} ${TEAM_NAMES[i]} (เฉลี่ย ${avgs[i].toFixed(2)})\n` + T.map(p => `- ${p.name}${p.pos !== 'ANY' ? ` (${p.pos})` : ''}`).join('\n') + '\n'; });
+    if (subs.length) txt += `\n🪑 สำรอง: ${subs.map(p => p.name).join(', ')}\n`;
+    copyText(txt);
+  });
+  $$('#tRes li[data-id]').forEach(li => li.addEventListener('click', () => openDrawer(li.dataset.id)));
+}
+function copyText(t) {
+  const ok = () => toast('คัดลอกแล้ว — วางในไลน์ได้เลย');
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch { toast('คัดลอกไม่สำเร็จ'); } ta.remove(); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(ok, fallback); else fallback();
+}
+
+/* ================= COMPARE ================= */
+function renderCompare() {
+  const ps = state.players;
+  if (ps.length < 2) { $('#view').innerHTML = `<div class="empty">ต้องมีผู้เล่นอย่างน้อย 2 คน</div>`; return; }
+  const sorted = [...ps].sort((a, b) => score(b) - score(a));
+  if (!getP(ui.cmp[0])) ui.cmp[0] = sorted[0].id;
+  if (!getP(ui.cmp[1]) || ui.cmp[1] === ui.cmp[0]) ui.cmp[1] = sorted.find(p => p.id !== ui.cmp[0]).id;
+  const A = getP(ui.cmp[0]), B = getP(ui.cmp[1]), cA = '#3ee0b0', cB = '#5b8cff';
+  const opts = sel => ps.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const rows = [['Rating', A.rating, B.rating], ['Stat เฉลี่ย', statAvg(A), statAvg(B)], ...state.stats.map(s => [s, A.stats[s], B.stats[s]])];
+  let wa = 0, wb = 0; state.stats.forEach(s => { if (A.stats[s] > B.stats[s]) wa++; else if (B.stats[s] > A.stats[s]) wb++; });
+  $('#view').innerHTML = `
+    <div class="cmp-pick">
+      <div class="cmp-side" style="--c:${cA}">${avatar(A, 'lg')}<select id="cA">${opts(A.id)}</select><span class="ov">${fmt(A.rating)}</span></div>
+      <div class="vs">VS</div>
+      <div class="cmp-side r" style="--c:${cB}">${avatar(B, 'lg')}<select id="cB">${opts(B.id)}</select><span class="ov">${fmt(B.rating)}</span></div>
+    </div>
+    <div class="cmp-body">
+      <div class="panel">${radar([{ values: A.stats, color: cA }, { values: B.stats, color: cB }], 280)}</div>
+      <div>
+        <div class="h2h">${rows.map(([l, a, b], i) => { const aw = (a ?? -1) > (b ?? -1), bw = (b ?? -1) > (a ?? -1);
+          return `<div class="h2h-row" style="animation-delay:${i * .04}s"><b class="${aw ? 'win' : ''}">${fmt(a)}</b><div class="hb l"><i class="${aw ? 'win' : ''}" style="--w:${(a ?? 0) * 10}%;--c:${cA}"></i></div><span>${esc(l)}</span><div class="hb"><i class="${bw ? 'win' : ''}" style="--w:${(b ?? 0) * 10}%;--c:${cB}"></i></div><b class="${bw ? 'win' : ''}">${fmt(b)}</b></div>`; }).join('')}</div>
+        <div class="verdict">${wa === wb ? `สูสีกัน — ชนะกันคนละ <b>${wa}</b> stat` : `<b>${esc(wa > wb ? A.name : B.name)}</b> เหนือกว่าใน <b>${Math.max(wa, wb)}</b> จาก ${state.stats.length} stat`}</div>
+      </div>
+    </div>`;
+  $('#cA').addEventListener('change', e => { ui.cmp[0] = e.target.value; if (ui.cmp[1] === ui.cmp[0]) ui.cmp[1] = null; renderCompare(); });
+  $('#cB').addEventListener('change', e => { ui.cmp[1] = e.target.value; if (ui.cmp[0] === ui.cmp[1]) ui.cmp[0] = null; renderCompare(); });
+}
+
+/* ================= DRAWER ================= */
+function openDrawer(id) {
+  if (!getP(id)) return;
+  ui.drawer = id; renderDrawer();
+  $('#drawer').classList.add('open'); $('#scrim').classList.add('on');
+}
+function closeDrawer() {
+  if (!ui.drawer) return;
+  ui.drawer = null; $('#drawer').classList.remove('open'); $('#scrim').classList.remove('on');
+  render(true);
+}
+function renderDrawer() {
+  const p = getP(ui.drawer); if (!p) return closeDrawer();
+  const D = $('#drawerIn');
+  D.innerHTML = `
+    <header class="dh"><button class="av-edit" id="dPhoto" title="เปลี่ยนรูป">${avatar(p, 'lg')}<span>📷</span></button>
+      <div class="dh-info"><input class="dname" id="dName" value="${esc(p.name)}" maxlength="30">
+        <div class="dh-links"><label class="switch"><input type="checkbox" id="dAtt" ${p.attending ? 'checked' : ''}><span></span><em id="dAttTx" style="font-style:normal">${p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'}</em></label>
+          <button class="link" id="dCard">🃏 ดูการ์ด</button>${p.image ? '<button class="link" id="dRmImg" style="color:var(--red)">ลบรูป</button>' : ''}</div></div>
+      <button class="icon-btn" id="dClose" title="ปิด (Esc)">✕</button></header>
+    <div class="dsec"><div class="dlabel">ตำแหน่งที่ถนัด</div><div class="seg" id="dPos">${Object.entries(POS).map(([k, l]) => `<button data-pos="${k}" class="${p.pos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="dsec t-${tier(p.rating)}" id="dRate"><div class="dlabel">Overall Rating</div>
+      <div class="d-ovr"><b id="dOvr">—</b><span>/ 10</span><button class="link" id="dClear">ล้างคะแนน</button></div>
+      <div id="dStars"></div><div class="small muted" style="margin-top:8px">ค่าเฉลี่ย stat: <b id="dAvg">${fmt(statAvg(p))}</b></div></div>
+    <div class="dsec"><div class="dlabel">Stat Radar</div><div id="dRadar">${radar([{ values: p.stats, color: rateColor(p) }])}</div></div>
+    <div class="dsec"><div class="dlabel">Stats <button class="link" id="dManage">+ เพิ่ม / จัดการ Stat</button></div><div class="sliders" id="dSliders">${slidersHTML(p)}</div></div>
+    <div class="dsec"><div class="dlabel">โน้ต</div><textarea id="dNote" placeholder="จุดเด่น จุดที่ควรพัฒนา ฯลฯ">${esc(p.note)}</textarea></div>
+    <footer class="df"><button class="btn danger" id="dDel">ลบผู้เล่น</button><button class="btn primary" id="dDone">เสร็จแล้ว</button></footer>`;
+  countUp($('#dOvr'), p.rating);
+  const setR = v => {
+    p.rating = v == null ? null : clamp(v, 0, 10); save();
+    const o = $('#dOvr'); o.textContent = fmt(p.rating); bump(o); st.set(p.rating);
+    $('#dRate').className = 'dsec t-' + tier(p.rating);
+    $('#dRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false);
+  };
+  const st = starsEl(p.rating, v => setR(v)); $('#dStars').appendChild(st);
+  $('#dClear').addEventListener('click', () => setR(null));
+  $('#dName').addEventListener('input', e => { p.name = e.target.value.trim() || 'ไม่มีชื่อ'; if (!p.image) $('.dh .av').textContent = mono(p.name); save(); });
+  $('#dAtt').addEventListener('change', e => { p.attending = e.target.checked; $('#dAttTx').textContent = p.attending ? 'มาเล่นรอบนี้' : 'ไม่มารอบนี้'; save(); });
+  $('#dPos').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; p.pos = b.dataset.pos; save(); $$('#dPos button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#dPhoto').addEventListener('click', () => pickImage(p, renderDrawer));
+  $('#dRmImg')?.addEventListener('click', () => { p.image = null; save(); renderDrawer(); toast('ลบรูปแล้ว'); });
+  $('#dCard').addEventListener('click', () => { ui.cardId = p.id; ui.view = 'card'; closeDrawer(); });
+  bindSliders($('#dSliders'), p, () => { $('#dRadar').innerHTML = radar([{ values: p.stats, color: rateColor(p) }], 260, false); $('#dAvg').textContent = fmt(statAvg(p)); });
+  $('#dNote').addEventListener('input', e => { p.note = e.target.value; save(); });
+  $('#dManage').addEventListener('click', openStatManager);
+  $('#dClose').addEventListener('click', closeDrawer);
+  $('#dDone').addEventListener('click', closeDrawer);
+  $('#dDel').addEventListener('click', () => {
+    if (!confirm(`ลบ "${p.name}" ออกจากก๊วน?`)) return;
+    state.players = state.players.filter(x => x.id !== p.id);
+    ui.sel?.delete(p.id);
+    if (ui.result && [...ui.result.teams.flat(), ...ui.result.subs].includes(p.id)) ui.result = null;
+    save(); toast(`ลบ ${p.name} แล้ว`); closeDrawer();
+  });
+}
+$('#scrim').addEventListener('click', closeDrawer);
+
+/* ================= MODALS ================= */
+function openModal(html, bind, onClose) { const m = $('#modal'); $('#modalBox').innerHTML = html; m.hidden = false; m._onClose = onClose; bind && bind($('#modalBox')); }
+function closeModal() { const m = $('#modal'); if (m.hidden) return; m.hidden = true; const f = m._onClose; m._onClose = null; f && f(); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
+
+function openAddPlayer() {
+  openModal(`<h3>เพิ่มผู้เล่นใหม่</h3><p class="muted">ผู้เล่นใหม่จะได้ stat เริ่มต้น 5 ทุกช่อง</p>
+    <div class="form-row"><label>ชื่อ</label><input class="inp" id="nName" placeholder="ชื่อเล่น" maxlength="30"></div>
+    <div class="form-row"><label>ตำแหน่งที่ถนัด</label><div class="seg" id="nPos">${Object.entries(POS).map(([k, l]) => `<button data-pos="${k}" class="${k === 'ANY' ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <label class="switch"><input type="checkbox" id="nAtt" checked><span></span>มาเล่นรอบนี้</label>
+    <div class="mf"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="nOk">เพิ่ม</button></div>`, box => {
+    let pos = 'ANY';
+    $('#nName', box).focus();
+    $('#nPos', box).addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b) return; pos = b.dataset.pos; $$('#nPos button', box).forEach(x => x.classList.toggle('on', x === b)); });
+    const ok = () => {
+      const name = $('#nName', box).value.trim(); if (!name) { $('#nName', box).focus(); return; }
+      const p = newPlayer(name, state.stats, $('#nAtt', box).checked, pos);
+      state.players.push(p); if (p.attending) ui.sel?.add(p.id);
+      save(); closeModal(); render(); toast(`เพิ่ม ${name} แล้ว`);
+    };
+    $('#nOk', box).addEventListener('click', ok);
+    $('#nName', box).addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  });
+}
+function openStatManager() {
+  openModal(`<h3>จัดการ Stat</h3><p class="muted">Stat ใช้ร่วมกันทุกคน เช่น Save, Dribbling, Stamina · การ์ดนักเตะแสดง 6 ตัวแรก</p>
+    <div class="stat-list" id="mStats"></div>
+    <div class="add-row"><input class="inp" id="mNew" placeholder="ชื่อ stat ใหม่" maxlength="16"><button class="btn primary" id="mAdd">เพิ่ม</button></div>
+    <div class="mf"><button class="btn" data-close>เสร็จแล้ว</button></div>`, box => {
+    const draw = () => $('#mStats', box).innerHTML = state.stats.map(s => `<div class="stat-item"><span>${esc(s)}</span><button class="icon-btn sm" data-del="${esc(s)}" title="ลบ">✕</button></div>`).join('') || '<div class="muted small">ยังไม่มี stat</div>';
+    draw();
+    const add = () => {
+      const s = $('#mNew', box).value.trim(); if (!s) return;
+      if (state.stats.some(x => x.toLowerCase() === s.toLowerCase())) { toast('มี stat นี้แล้ว'); return; }
+      if (/[.#$\/\[\]]/.test(s)) { toast('ชื่อ stat ห้ามมี . # $ / [ ]'); return; }
+      state.stats.push(s); state.players.forEach(p => p.stats[s] = 5); save(); draw(); $('#mNew', box).value = ''; toast(`เพิ่ม ${s} แล้ว`);
+    };
+    $('#mAdd', box).addEventListener('click', add);
+    $('#mNew', box).addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    $('#mStats', box).addEventListener('click', e => {
+      const b = e.target.closest('[data-del]'); if (!b) return; const s = b.dataset.del;
+      if (!confirm(`ลบ stat "${s}" ออกจากทุกคน?`)) return;
+      state.stats = state.stats.filter(x => x !== s); state.players.forEach(p => delete p.stats[s]); save(); draw();
+    });
+    $('#mNew', box).focus();
+  }, () => { if (ui.drawer) renderDrawer(); render(true); });
+}
+$('#btnStats').addEventListener('click', openStatManager);
+
+/* ================= IMPORT / EXPORT ================= */
+$('#btnExport').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = `squad-rating-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Export เรียบร้อย');
+});
+$('#btnImport').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = normalize(JSON.parse(await f.text())); if (!d) throw 0; d.rosterMerged = true; state = d; ui.sel = null; ui.result = null; save(); render(); toast(`Import ${d.players.length} คนเรียบร้อย`); }
+  catch { toast('ไฟล์ไม่ถูกต้อง'); }
+  e.target.value = '';
+});
+$('#btnReset').addEventListener('click', () => {
+  if (!confirm('รีเซ็ตกลับเป็นรายชื่อเริ่มต้น?\nคะแนนและรูปทั้งหมดจะหาย (รวมถึงของทุกคนที่ใช้ลิงก์เดียวกัน) — แนะนำกด Export เก็บไว้ก่อน')) return;
+  state = fresh(); ui.sel = null; ui.result = null; ui.rateIdx = 0; save(); render(); toast('รีเซ็ตแล้ว');
+});
+
+/* ================= KEYBOARD ================= */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(); else if (ui.drawer) closeDrawer(); return; }
+  const a = document.activeElement, typing = a && (/TEXTAREA|SELECT/.test(a.tagName) || (a.tagName === 'INPUT' && a.type !== 'checkbox'));
+  if (typing || !$('#modal').hidden || e.ctrlKey || e.metaKey || e.altKey || ui.drawer) return;
+  if (e.key === '/' && ui.view === 'dash') { e.preventDefault(); $('#q')?.focus(); return; }
+  if (ui.view === 'card' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); $(e.key === 'ArrowRight' ? '#cNext' : '#cPrev')?.click(); return; }
+  if (ui.view !== 'rate') return;
+  const p = state.players[ui.rateIdx]; if (!p) return;
+  if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); rateGo(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); rateGo(-1); }
+  else if (/^[0-9]$/.test(e.key)) rateSet(e.key === '0' ? 10 : +e.key);
+  else if (e.key === '+' || e.key === '=') rateSet((p.rating ?? 0) + .5);
+  else if (e.key === '-' || e.key === '_') rateSet((p.rating ?? 0) - .5);
+});
+
+/* ================= INIT ================= */
+document.documentElement.style.setProperty('--shape',
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 520' preserveAspectRatio='none'><path d='${SHAPE}'/></svg>`)}")`);
+applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+render();
+</script>
 </body>
-
 </html>
