@@ -727,12 +727,15 @@ async function rewriteRemote(legacy) {    // one-time move from the old format (
     lastSent = snapshotOf(state); if (!pushT) setSync('on');
   } catch (e) { showSyncError(e); }
 }
-async function rescueImages() {           // photos that only exist on this device (saved while offline / blocked) → upload them
-  if (!remoteSeen || !imagesLoaded) return;
+const PAGE_LOADED_AT = Date.now();
+let rescued = false;
+async function rescueImages() {           // runs ONCE after load: photos that only exist on this device (saved while offline / blocked) → upload them
+  if (!remoteSeen || !imagesLoaded || rescued) return;
+  rescued = true;
   const FB = window.FB, remote = imgRemoteInitial || {}; let n = 0;
   for (const [id, r] of Object.entries(IMG)) {
     const rr = remote[id];
-    if (!getP(id)) continue;
+    if (!getP(id) || r.v > PAGE_LOADED_AT) continue;            // never touch photos uploaded during this visit
     if (!r.synced && (!rr || (num(rr.v) || 0) < r.v)) {
       try { await FB.set(FB.ref(FB.db, IMG_PATH + '/' + id), { src: r.src, orig: r.orig, v: r.v || Date.now() }); r.synced = true; n++; }
       catch (e) { showSyncError(e); return; }
